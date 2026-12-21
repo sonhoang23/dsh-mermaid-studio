@@ -334,6 +334,7 @@ export function Canvas({ ir, onChange, busy, memory, layoutHistory, source, comp
   const keyDown=(event:ReactKeyboardEvent<HTMLDivElement>)=>{
     const target=event.target
     if(!(target instanceof HTMLElement))return
+    if(event.key==='Escape'&&designOpen){event.preventDefault();event.stopPropagation();setDesignOpen(false);return}
     if(event.key==='Escape'&&(quick||connecting||namedAdd||quickGroup)){event.preventDefault();event.stopPropagation();setQuick(undefined);setConnecting(undefined);setNamedAdd(undefined);setQuickGroup(false);return}
     if(event.key==='Escape'&&menu){event.preventDefault();event.stopPropagation();closeMenu();return}
     if(event.key==='Escape'&&compact&&(toolsOpen||searchOpen||paletteOpen||inspectorOpen||groupsOpen||classesOpen||(groupMode&&selectionOpen))){event.preventDefault();event.stopPropagation();setToolsOpen(false);setSearchOpen(false);setPaletteOpen(false);setInspectorOpen(false);setGroupsOpen(false);setClassesOpen(false);setSelectionOpen(false);canvasRef.current?.focus();return}

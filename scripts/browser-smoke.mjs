@@ -92,6 +92,11 @@ try{
       await closeActions(page)
       await action(page,'Commands')
       const commands=page.getByRole('region',{name:'Command palette'})
+      if(name==='narrow'){
+        await commands.getByRole('button',{name:'Close commands',exact:true}).click()
+        assert.equal(await commands.count(),0)
+        await action(page,'Commands')
+      }
       await commands.getByRole('textbox',{name:'Search commands'}).fill('inspect')
       await commands.getByRole('button',{name:'Inspect diagram',exact:true}).click()
       const inspection=page.getByRole('region',{name:'Diagram inspection'})
@@ -99,6 +104,17 @@ try{
       await page.getByRole('button',{name:'Source',exact:true}).click()
       await checkSource(page,/A\[Start\] --> B\{Valid\?\}/)
       await inspection.getByRole('button',{name:'Close inspection',exact:true}).click()
+      if(name==='desktop'){
+        await page.getByRole('button',{name:'Expand',exact:true}).click()
+        await visible(page.locator('.dsh-mermaid-studio.mg-expanded'))
+        await action(page,'Templates')
+        await visible(page.getByLabel('Diagram templates'))
+        await page.locator('.dsh-mermaid-studio').press('Escape')
+        assert.equal(await page.getByLabel('Diagram templates').count(),0)
+        assert.equal(await page.locator('.dsh-mermaid-studio.mg-expanded').count(),1)
+        await page.locator('.dsh-mermaid-studio').press('Escape')
+        assert.equal(await page.locator('.dsh-mermaid-studio.mg-expanded').count(),0)
+      }
       const original=await page.getByRole('textbox',{name:'Mermaid source',exact:true}).inputValue()
       await action(page,'Review change')
       const review=page.getByRole('region',{name:'Review proposed change'})
@@ -214,7 +230,7 @@ try{
       if(name==='desktop'){
         page.once('dialog',dialog=>dialog.accept())
         for(const [label,header] of [['Sequence','sequenceDiagram'],['Class','classDiagram'],['Entity relationship','erDiagram'],['State','stateDiagram-v2'],['Mindmap','mindmap'],['Gantt','gantt'],['Kanban','kanban'],['Architecture','architecture-beta'],['Block','block-beta'],['Pie','pie'],['XY chart','xychart-beta'],['Radar','radar-beta'],['Sankey','sankey-beta'],['Quadrant','quadrantChart'],['Journey','journey'],['Timeline','timeline'],['Git graph','gitGraph'],['Packet','packet-beta'],['Treemap','treemap-beta'],['Requirement','requirementDiagram'],['C4','C4Context'],['Wardley map','wardley-beta'],['Venn','venn-beta'],['Ishikawa','ishikawa-beta'],['Event modeling','eventmodeling'],['Railroad','railroad-ebnf-beta'],['Swimlane','swimlane-beta']]){
-          await page.getByRole('button',{name:'Templates',exact:true}).click()
+          await action(page,'Templates')
           const picker=page.getByRole('button',{name:new RegExp('^'+label+' ')})
           await picker.click()
           if(label==='Sequence'){
@@ -383,7 +399,7 @@ try{
           await imageReady(page.getByRole('img',{name:'Mermaid diagram preview'}))
           // imageReady requires actual SVG decode and nonzero dimensions.
         }
-        await page.getByRole('button',{name:'Templates',exact:true}).click()
+        await action(page,'Templates')
         await page.getByRole('button',{name:/^Flowchart Basic flowchart/}).click()
         await ready(page)
       }
@@ -866,8 +882,9 @@ try{
       await imageReady(p.getByRole('img',{name:'Mermaid diagram preview'}))
       await download(p,'SVG ↓',async bytes=>{assert.match(bytes.toString(),/#e0f2fe/i);assert.match(bytes.toString(),/data-node-id="A"/);assert.match(bytes.toString(),/Start/);assert.doesNotMatch(bytes.toString(),/foreignObject/)})
       await p.getByRole('button',{name:'Mermaid auto layout',exact:true}).click()
+      await visible(p.locator('.mg-preview[data-preview-layout="mermaid"] img[data-svg-ready="true"]'))
       await imageReady(p.getByRole('img',{name:'Mermaid diagram preview'}))
-      await p.waitForFunction(async()=>{const el=document.querySelector('.mg-preview img');return !!el&&!(await (await fetch(el.src)).text()).includes('data-node-id=')})
+      await p.waitForFunction(async()=>{const el=document.querySelector('.mg-preview[data-preview-layout="mermaid"] img[data-svg-ready="true"]');return !!el&&!(await (await fetch(el.src)).text()).includes('data-node-id=')})
       const official=await p.getByRole('img',{name:'Mermaid diagram preview'}).evaluate(async el=>await (await fetch(el.src)).text())
       assert.match(official,/Start/);assert.doesNotMatch(official,/foreignObject/)
       await p.getByRole('button',{name:'Studio layout',exact:true}).click()

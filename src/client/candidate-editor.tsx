@@ -7,7 +7,8 @@ import type {ConversionProposal} from '../core/diagram-conversion'
 import {detectDiagram} from '../core/diagram-registry'
 function CandidatePreview({svg}:{svg:string}){
   const [url,setUrl]=useState('')
-  useEffect(()=>{const next=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));setUrl(next);return ()=>URL.revokeObjectURL(next)},[svg])
+  useEffect(()=>{const next=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));setUrl(next)},[svg])
+  useEffect(()=>()=>{if(url)URL.revokeObjectURL(url)},[url])
   return url?<img className="mg-candidate-preview" src={url} alt="Proposed diagram preview"/>:null
 }
 export function CandidateEditor({base,current,busy,onClose,onApply}:{base:DraftScope;current:DraftScope;busy:boolean;onClose:()=>void;onApply:(candidate:ReviewedCandidate)=>boolean}){

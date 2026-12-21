@@ -67,15 +67,17 @@ function download(name: string, data: string|Blob, type: string) {
   setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
 function Preview({ svg,layoutChoice,onLayoutChoice }: {svg:string;layoutChoice?:'studio'|'mermaid';onLayoutChoice?:(v:'studio'|'mermaid')=>void}) {
-  const [url,setUrl]=useState('')
+  const [rendered,setRendered]=useState<{svg:string;url:string}>({svg:'',url:''})
   const [zoom,setZoom]=useState(1)
   useEffect(() => {setZoom(1)},[svg])
   useEffect(() => {
-    if (!svg) {setUrl('');return}
+    if (!svg) {setRendered({svg:'',url:''});return}
     const u=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}))
-    setUrl(u);return ()=>URL.revokeObjectURL(u)
+    setRendered({svg,url:u})
   },[svg])
-  return <div className="mg-preview">
+  useEffect(()=>()=>{if(rendered.url)URL.revokeObjectURL(rendered.url)},[rendered.url])
+  const url=rendered.url
+  return <div className="mg-preview" data-preview-layout={layoutChoice}>
     {layoutChoice&&<div className="mg-preview-layout" aria-label="Preview layout"><button type="button" aria-pressed={layoutChoice==='studio'} onClick={()=>onLayoutChoice?.('studio')}>Studio layout</button><button type="button" aria-pressed={layoutChoice==='mermaid'} onClick={()=>onLayoutChoice?.('mermaid')}>Mermaid auto layout</button></div>}
     {url&&<div className="mg-preview-controls" aria-label="Preview controls">
       <button type="button" aria-label="Preview zoom out" disabled={zoom<=1} onClick={()=>setZoom(v=>Math.max(1,v-.5))}>−</button>
@@ -83,7 +85,7 @@ function Preview({ svg,layoutChoice,onLayoutChoice }: {svg:string;layoutChoice?:
       <span aria-live="polite">{Math.round(zoom*100)}%</span>
       <button type="button" aria-label="Preview zoom in" disabled={zoom>=4} onClick={()=>setZoom(v=>Math.min(4,v+.5))}>+</button>
     </div>}
-    <div className={'mg-preview-scroll'+(zoom>1?' mg-preview-zoomed':'')}>{url?<img src={url} alt="Mermaid diagram preview" style={zoom>1?{width:zoom*100+'%',maxWidth:'none',maxHeight:'none'}:undefined}/>:<span className="mg-muted">No valid preview yet.</span>}</div>
+    <div className={'mg-preview-scroll'+(zoom>1?' mg-preview-zoomed':'')}>{url?<img src={url} data-svg-ready={rendered.svg===svg?'true':'false'} alt="Mermaid diagram preview" style={zoom>1?{width:zoom*100+'%',maxWidth:'none',maxHeight:'none'}:undefined}/>:<span className="mg-muted">No valid preview yet.</span>}</div>
   </div>
 }
 export function Studio({workspace,workspaceContext,onChooseFence,visible,onToolbarState,onToolbarControls,initialFamily}: {workspace?:WorkspaceBinding;workspaceContext?:WorkspaceContext;onChooseFence?:()=>void;initialFamily?:string}&Toolbar={}) {
@@ -351,8 +353,15 @@ export function Studio({workspace,workspaceContext,onChooseFence,visible,onToolb
     ...(['host','light','dark'] as Theme[]).map(theme=>({id:'theme-'+theme,label:'Theme '+theme,run:()=>setTheme(theme)}))
   ]
   return <section ref={studioRef} tabIndex={-1} data-compact={compact?'true':'false'} lang={locale} data-mg-theme={theme} className={'dsh-mermaid-studio'+(expanded?' mg-expanded':'')} onKeyDown={e=>{
+    if(e.key==='Escape'&&workspacePicker){return}
+    if(e.key==='Escape'&&conflictReview){e.stopPropagation();setConflictReview(undefined);return}
+    if(e.key==='Escape'&&candidateBase){e.stopPropagation();setCandidateBase(undefined);return}
+    if(e.key==='Escape'&&markdownOpen){e.stopPropagation();setMarkdownOpen(false);setMarkdownFile(undefined);return}
     if(e.key==='Escape'&&styleOpen){e.stopPropagation();setStyleOpen(false);return}
+    if(e.key==='Escape'&&familiesOpen){e.stopPropagation();closeFamilies();return}
     if(e.key==='Escape'&&commandsOpen){e.stopPropagation();setCommandsOpen(false);return}
+    if(e.key==='Escape'&&templatesOpen){e.stopPropagation();setTemplatesOpen(false);return}
+    if(e.key==='Escape'&&inspectionOpen){e.stopPropagation();setInspectionOpen(false);return}
     if(e.key==='Escape'&&exportOpen){e.stopPropagation();setExportOpen(false);return}
     if(e.key==='Escape'&&actionsOpen){e.stopPropagation();setActionsOpen(false);return}
     if(e.key==='Escape'&&expanded){setExpanded(false);return}
@@ -370,17 +379,17 @@ export function Studio({workspace,workspaceContext,onChooseFence,visible,onToolb
     <style>{flowStyles}</style><style>{styles}</style>
     <header className="mg-toolbar mg-studio-header">
       <div className="mg-document-title"><strong>Mermaid Studio</strong><span className="mg-muted" title={workspace?.path??filename}>{filename}{dirty?" •":""}</span>{workspace&&<span className="mg-muted mg-save-reason" data-testid="workspace-save-reason" title={saveLabel} aria-live="polite">{saveLabel}</span>}</div>
-      <div className="mg-primary-actions">{!workspace&&workspaceContext&&<button type="button" aria-label="Quick save to workspace" disabled={busy||fileBusy} onClick={()=>openPicker('save')}>Save</button>}{workspace&&<button disabled={saveDisabled} title={saveLabel} onClick={()=>void save()}>{t(fileState==='saving'?'Saving…':'Save')}</button>}
+      <div className="mg-primary-actions">{!workspace&&workspaceContext&&<button type="button" aria-label="Quick save to workspace" disabled={busy||fileBusy} onClick={()=>openPicker('save')}>{t('Save')}</button>}{workspace&&<button disabled={saveDisabled} title={saveLabel} onClick={()=>void save()}>{t(fileState==='saving'?'Saving…':'Save')}</button>}
       <button onClick={undo} disabled={!history.past.length||busy||fileBusy} >{t('Undo')}</button>
       <button onClick={redo} disabled={!history.future.length||busy||fileBusy} >{t('Redo')}</button>
-      {!autoCompact&&!expanded&&<button type="button" className="mg-focus-toggle" aria-pressed={focusCanvas} onClick={()=>setFocusCanvas(v=>!v)}>{focusCanvas?'Standard layout':'Focus canvas'}</button>}
+      {!autoCompact&&!expanded&&<button type="button" className="mg-focus-toggle" aria-pressed={focusCanvas} onClick={()=>setFocusCanvas(v=>!v)}>{t(focusCanvas?'Standard layout':'Focus canvas')}</button>}
       <button type="button" className="mg-quick-expand" aria-pressed={expanded} title={t(expanded?'Restore':'Expand')} onClick={()=>setExpanded(v=>!v)}>{t(expanded?'Restore':'Expand')}</button>
-      {compact&&<button type="button" aria-expanded={actionsOpen} aria-label="Studio actions" onClick={()=>setActionsOpen(v=>!v)}>More</button>}</div>
+      {compact&&<button type="button" aria-expanded={actionsOpen} aria-label="Studio actions" onClick={()=>setActionsOpen(v=>!v)}>{t('More')}</button>}</div>
       {compact&&actionsOpen&&<button type="button" className="mg-menu-backdrop" aria-label="Close Studio actions" onClick={()=>setActionsOpen(false)}/>}
       <div className="mg-studio-actions" hidden={compact&&!actionsOpen} aria-label="Studio action panel" onClick={e=>{if(compact&&e.target instanceof Element&&e.target.closest('button:not(:disabled)')&&!e.target.closest('[data-keep-menu]')){setActionsOpen(false);setExportOpen(false)}}}>
-      <button type="button" onClick={()=>{setActionsOpen(false);setCommandsOpen(true)}}>Commands</button>
+      <button type="button" onClick={()=>{setActionsOpen(false);setCommandsOpen(true)}}>{t('Commands')}</button>
       <button type="button" disabled={busy||fileBusy} onClick={()=>{setStyleOpen(true);setFamiliesOpen(false);setTemplatesOpen(false);setActionsOpen(false)}}>Style Studio</button>
-      {workspaceContext&&<><button type="button" disabled={busy||fileBusy} onClick={()=>openPicker('open')}>Open from Workspace</button><button type="button" disabled={busy||fileBusy} onClick={()=>openPicker('save')}>{workspace?'Save As':'Save to Workspace'}</button></>}
+      {workspaceContext&&<><button type="button" disabled={busy||fileBusy} onClick={()=>openPicker('open')}>{t('Open from Workspace')}</button><button type="button" disabled={busy||fileBusy} onClick={()=>openPicker('save')}>{t(workspace?'Save As':'Save to Workspace')}</button></>}
       {onChooseFence&&<button type="button" disabled={busy||fileBusy} onClick={()=>{if(!dirty||window.confirm('Discard unsaved changes to this block? Export the draft first if needed.'))onChooseFence()}}>Choose Mermaid block</button>}
       {!workspace&&<button disabled={busy} onClick={()=>{setTemplateQuery('');setTemplatesOpen(true)}} >{t('New')}</button>}
       {!workspace&&<button disabled={busy} aria-pressed={templatesOpen} onClick={()=>{setTemplateQuery('');setTemplatesOpen(v=>!v)}} >{t('Templates')}</button>}
@@ -410,7 +419,7 @@ export function Studio({workspace,workspaceContext,onChooseFence,visible,onToolb
       }}/>}
 
 
-      <button type="button" data-keep-menu aria-expanded={exportOpen} onClick={()=>setExportOpen(v=>!v)}>Export</button>
+      <button type="button" data-keep-menu aria-expanded={exportOpen} onClick={()=>setExportOpen(v=>!v)}>{t('Export')}</button>
       <div className="mg-export-options" hidden={compact&&!exportOpen}>
       <button onClick={()=>download(filename,source,'text/plain;charset=utf-8')}>MMD ↓</button>
       <button disabled={!exportSvg} onClick={()=>download(filename.replace(/\.[^.]+$/,'')+'.svg',exportSvg,'image/svg+xml')}>SVG ↓</button>
@@ -430,7 +439,7 @@ export function Studio({workspace,workspaceContext,onChooseFence,visible,onToolb
     {compact&&mode==='Split'&&<div className="mg-split-switch" aria-label="Split pane"><button aria-pressed={splitPane==='visual'} onClick={()=>setSplitPane('visual')}>Diagram</button><button aria-pressed={splitPane==='source'} onClick={()=>setSplitPane('source')}>Code</button></div>}
     {styleOpen&&<StyleStudio key={documentKey} source={source} locale={locale} onClose={()=>setStyleOpen(false)} onApply={(next,base)=>{if(sourceRef.current!==base||filePending.current||mutationPending.current)return false;try{ensureTextSize(next)}catch{return false}commit(next);return true}}/>}
     {familiesOpen&&<DiagramFamilies kind={flow.kind} locale={locale} onClose={closeFamilies} onNew={workspaceContext?.newDiagram?kind=>{try{workspaceContext.newDiagram!(kind);closeFamilies()}catch(err){setIssue(String(err instanceof Error?err.message:err))}}:undefined} onUse={!workspace&&!busy&&!fileBusy?family=>{if(sourceRef.current!==savedSource.current&&!window.confirm('Replace the current draft with this template? Export it first if needed.'))return;openDocument(family.template.source,family.template.id+'.mmd');setMode(family.visual?'Visual':'Source');closeFamilies()}:undefined} onDownload={family=>download(family.template.id+'.mmd',family.template.source,'text/plain;charset=utf-8')}/>}
-    {commandsOpen&&<CommandPalette commands={commands} onClose={()=>{setCommandsOpen(false);studioRef.current?.focus()}}/>}
+    {commandsOpen&&<CommandPalette commands={commands} onClose={cancelled=>{setCommandsOpen(false);if(cancelled!==false)studioRef.current?.focus()}}/>}
     {workspacePicker&&workspaceContext&&<WorkspacePicker key={workspacePicker+recentKey} context={{...workspaceContext,open:path=>{setRecentState(v=>({key:recentKey,paths:rememberRecent(v.key===recentKey?v.paths:[],path)}));workspaceContext.open(path)}}} recent={recent} mode={workspacePicker} currentPath={workspace?.path} source={source} filename={filename} busy={busy||fileBusy} onClose={()=>setWorkspacePicker(undefined)}/>}
     {!workspace&&templatesOpen&&<div className="mg-template-picker" aria-label={t('Diagram templates')}>
       {compact&&<div className="mg-mobile-sheet-heading"><strong>{t('Templates')}</strong><button type="button" onClick={()=>setTemplatesOpen(false)}>Close templates</button></div>}
@@ -461,7 +470,7 @@ export function Studio({workspace,workspaceContext,onChooseFence,visible,onToolb
     {workspace&&!validMtime(baselineTime)&&<div className="mg-status" role="status">No reliable file revision. Saving disabled; reload or export the draft.</div>}
     {issue && <div className="mg-status" role="alert">{issue}</div>}
     {exportStatus&&<div className="mg-status" role="status">{exportStatus}</div>}
-    {preview.source===source && preview.error && <div className="mg-status" role="status"><strong>Mermaid validation: </strong>{preview.error}{errorLine&&<button type="button" onClick={()=>{if(mode!=='Source'&&mode!=='Split')setMode('Source');setSplitPane('source');setJump(prev=>({line:errorLine,request:(prev?.request??0)+1}))}}>Go to line {errorLine}</button>}</div>}
+    {preview.source===source && preview.error && <div className="mg-status" role="status"><strong>{t('Mermaid validation:')} </strong>{preview.error}{errorLine&&<button type="button" onClick={()=>{if(mode!=='Source'&&mode!=='Split')setMode('Source');setSplitPane('source');setJump(prev=>({line:errorLine,request:(prev?.request??0)+1}))}}>{t('Go to line')} {errorLine}</button>}</div>}
     <main className={'mg-workspace mg-mode-'+mode.toLowerCase()}>
       {(mode==='Visual'||mode==='Split'&&(!compact||splitPane==='visual')) && (flow.ok ?
         (flow.kind==='flowchart'?<Canvas commandsRef={canvasCommands} compact={compact} fitKey={expanded} key={documentKey} ir={flow.ir} onChange={mutate} busy={busy||fileBusy||!canEdit} memory={memory} layoutHistory={layoutHistory} source={source} onLayoutChange={updateLayoutDraft} persistLayout={persistLayout} onDesignChange={applyDesign}/>:<StructuredEditorShell key={documentKey+':'+flow.kind} preview={<Preview svg={preview.source===source?preview.svg:''}/>} >{flow.kind==='sequence'?<SequenceEditor key={documentKey} ir={flow.ir} onChange={mutate} busy={busy||fileBusy||!canEdit}/>:flow.kind==='state'?<StateEditor key={documentKey} ir={flow.ir} onChange={mutate} busy={busy||fileBusy||!canEdit}/>:flow.kind==='mindmap'?<MindmapEditor key={documentKey} ir={flow.ir} onChange={mutate} busy={busy||fileBusy||!canEdit}/>:flow.kind==='gantt'||flow.kind==='kanban'?<PlanningEditor key={documentKey} ir={flow.ir} onChange={mutate} busy={busy||fileBusy||!canEdit}/>:flow.kind==='architecture'||flow.kind==='block'?<LayoutDiagramEditor key={documentKey} ir={flow.ir} onChange={mutate} busy={busy||fileBusy||!canEdit}/>:flow.kind==='pie'||flow.kind==='xy'||flow.kind==='radar'||flow.kind==='sankey'||flow.kind==='quadrant'?<ChartEditor key={documentKey} ir={flow.ir} onChange={mutate} busy={busy||fileBusy||!canEdit}/>:flow.kind==='journey'||flow.kind==='timeline'?<StoryEditor key={documentKey} ir={flow.ir} onChange={mutate} busy={busy||fileBusy||!canEdit}/>:flow.kind==='gitgraph'||flow.kind==='packet'||flow.kind==='treemap'?<DataDiagramEditor key={documentKey} ir={flow.ir} onChange={mutate} busy={busy||fileBusy||!canEdit}/>:flow.kind==='requirement'||flow.kind==='c4'?<SystemDiagramEditor key={documentKey} ir={flow.ir} onChange={mutate} busy={busy||fileBusy||!canEdit}/>:'betaRows' in flow.ir?<BetaEditor key={documentKey} ir={flow.ir} onChange={mutate} busy={busy||fileBusy||!canEdit}/>:<RecordEditor key={documentKey} ir={flow.ir} onChange={mutate} busy={busy||fileBusy||!canEdit}/>}</StructuredEditorShell>) :

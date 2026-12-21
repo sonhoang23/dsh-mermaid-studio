@@ -41,7 +41,7 @@ export function WorkspacePicker({context,mode,source,filename,busy,onClose,curre
     catch(err){if(alive.current){setError(String(err instanceof Error?err.message:err))}}
     finally{pending.current=false;if(alive.current)setSaving(false)}
   }
-  return <section className="mg-candidate mg-workspace-picker" aria-label={mode==='open'?'Open from Workspace':'Save to Workspace'}>
+  return <section className="mg-candidate mg-workspace-picker" aria-label={mode==='open'?'Open from Workspace':'Save to Workspace'} onKeyDown={e=>{if(e.key==='Escape'&&!saving){e.stopPropagation();onClose()}}}>
     <div className="mg-panel-heading"><strong>{mode==='open'?'Open from Workspace':'Save to Workspace'}</strong><button type="button" disabled={saving} onClick={onClose}>Close workspace picker</button></div>
     <p className="mg-muted">Current session only. {mode==='save'?'Creates a new file; your current draft stays open.':'Open a file in a separate Studio tab.'}</p>
     <div className="mg-actions"><button type="button" disabled={saving||folders.length<2} onClick={()=>{setFolders(v=>v.slice(0,-1));setFilter('');setCreated('')}}>Up folder</button><button type="button" disabled={saving||loading} onClick={()=>setRetry(v=>v+1)}>Refresh files</button></div>
