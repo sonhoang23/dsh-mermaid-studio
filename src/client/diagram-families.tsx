@@ -11,13 +11,14 @@ export function DiagramFamilies({kind,locale,onClose,onNew,onUse,onDownload}:{ki
  const results=filterFamilies(query,group,locale)
  useEffect(()=>{search.current?.focus()},[])
  useEffect(()=>{
-   const controller=new AbortController();let url=''
+   const controller=new AbortController()
    void render(selected.template.source,controller.signal).then(svg=>{
      if(controller.signal.aborted)return
-     url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));setPreview({kind:selected.kind,url,error:false})
+     const u=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));setPreview({kind:selected.kind,url:u,error:false})
    }).catch(()=>{if(!controller.signal.aborted)setPreview({kind:selected.kind,url:'',error:true})})
-   return()=>{controller.abort();if(url)URL.revokeObjectURL(url)}
+   return()=>{controller.abort()}
  },[selected])
+ useEffect(()=>()=>{if(preview?.url)URL.revokeObjectURL(preview.url)},[preview?.url])
  return <section className="mg-families" aria-label="Diagram families" onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();onClose()}}}>
   <header className="mg-families-header"><div><strong>Diagram families ({FAMILIES.length})</strong><small>{vi?'Chọn loại biểu đồ, xem ví dụ và tạo bản mới.':'Explore diagram types, preview examples and create a new draft.'}</small></div><button type="button" aria-label="Close diagram families" onClick={onClose}>×</button></header>
   <div className="mg-families-filter"><label>{vi?'Tìm biểu đồ':'Search diagram families'}<input ref={search} value={query} onChange={e=>{setQuery(e.target.value);setDetail(false)}} placeholder={vi?'Tên hoặc công dụng':'Name or purpose'}/></label><label>{vi?'Nhóm':'Family group'}<select value={group} onChange={e=>{setGroup(e.target.value as Group);setDetail(false)}}>{(['All',...FAMILY_GROUPS] as Group[]).map(g=><option key={g} value={g}>{vi?groupLabels[g]:g}</option>)}</select></label></div>

@@ -13,6 +13,8 @@ export function CommandPalette({commands,onClose}:{commands:Command[];onClose:(c
   return <section className="mg-candidate mg-command-palette" aria-label="Command palette" onKeyDown={e=>{
     if(e.key==='Escape'){e.preventDefault();e.stopPropagation();onClose(true)}
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();setIndex(i=>results.length?Math.max(0,Math.min(results.length-1,(i>=results.length?results.length-1:i)+(e.key==='ArrowDown'?1:-1))):0)}
+    if(e.key==='Home'&&results.length){e.preventDefault();setIndex(0)}
+    if(e.key==='End'&&results.length){e.preventDefault();setIndex(results.length-1)}
     if(e.key==='Enter'&&e.target===input.current&&activeIndex>=0&&results[activeIndex]){e.preventDefault();run(results[activeIndex])}
   }}><div className="mg-panel-heading"><strong>Commands</strong><button type="button" onClick={()=>onClose(true)}>Close commands</button></div>
     <label>Search commands<input ref={input} value={query} onChange={e=>{setQuery(e.target.value);setIndex(0)}} placeholder="Type a command"/></label>

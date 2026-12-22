@@ -13,10 +13,11 @@ export function StyleStudio({source,locale,onClose,onApply}:{source:string;local
   let next='',error='';try{next=withStyle(source,style)}catch(e){error=String(e instanceof Error?e.message:e)}
   useEffect(()=>{
     if(!next)return
-    const abort=new AbortController();let url=''
-    const timer=setTimeout(()=>{void render(next,abort.signal).then(svg=>{if(abort.signal.aborted)return;url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));setResult({source:next,url,error:''})},e=>{if(!abort.signal.aborted)setResult({source:next,url:'',error:String(e?.message??e)})})},180)
-    return ()=>{abort.abort();clearTimeout(timer);if(url)URL.revokeObjectURL(url)}
+    const abort=new AbortController()
+    const timer=setTimeout(()=>{void render(next,abort.signal).then(svg=>{if(abort.signal.aborted)return;const u=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));setResult({source:next,url:u,error:''})},e=>{if(!abort.signal.aborted)setResult({source:next,url:'',error:String(e?.message??e)})})},180)
+    return ()=>{abort.abort();clearTimeout(timer)}
   },[next])
+  useEffect(()=>()=>{if(result.url)URL.revokeObjectURL(result.url)},[result.url])
   const ready=!!next&&result.source===next&&!!result.url&&!result.error
   return <section className="mg-style-studio" role="region" aria-label="Style Studio" onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();onClose()}}}>
     <header><strong>Style Studio</strong><button type="button" aria-label="Close Style Studio" onClick={onClose}>{t('Close','Đóng')}</button></header>
