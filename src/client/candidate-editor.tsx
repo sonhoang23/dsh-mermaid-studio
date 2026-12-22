@@ -15,7 +15,8 @@ export function CandidateEditor({base,current,busy,onClose,onApply}:{base:DraftS
   const [draft,setDraft]=useState(base.source),[review,setReview]=useState<ReviewedCandidate>(),[error,setError]=useState(''),[pending,setPending]=useState(false)
   const [conversion,setConversion]=useState<ConversionProposal>()
   const kind=detectDiagram(base.source)?.kind,target=kind==='mindmap'?'flowchart':kind==='flowchart'?'mindmap':undefined
-  const request=useRef(0),controller=useRef<AbortController>()
+  const request=useRef(0),controller=useRef<AbortController>(),draftInput=useRef<HTMLTextAreaElement>(null)
+  useEffect(()=>{draftInput.current?.focus({preventScroll:true})},[])
   useEffect(()=>()=>{request.current++;controller.current?.abort()},[])
   const stale=base.documentId!==current.documentId||base.revision!==current.revision||base.source!==current.source
   function change(next:string){controller.current?.abort();request.current++;setPending(false);setReview(undefined);setError('');setConversion(undefined);setDraft(next)}
@@ -30,7 +31,7 @@ export function CandidateEditor({base,current,busy,onClose,onApply}:{base:DraftS
     <div className="mg-panel-heading"><strong>Review proposed change</strong><button type="button" onClick={onClose}>Cancel review</button></div>
     <p>Paste a proposed Mermaid source or format the original. Nothing changes until Apply; workspace Save remains separate.</p>
     {stale&&<p role="alert">Draft changed since review. Cancel and open a new review.</p>}
-    <label className="mg-candidate-label">Proposed Mermaid source<textarea value={draft} maxLength={100000} onChange={e=>change(e.target.value)} rows={5}/></label>
+    <label className="mg-candidate-label">Proposed Mermaid source<textarea ref={draftInput} value={draft} maxLength={100000} onChange={e=>change(e.target.value)} rows={5}/></label>
     <div className="mg-actions">
       <button type="button" disabled={stale||busy||pending} onClick={()=>{try{change(formatCandidate(base.source))}catch(err){setError(String(err instanceof Error?err.message:err))}}}>Format original</button>
       {target&&<button type="button" disabled={stale||busy||pending} onClick={()=>{try{const proposal=convertDiagram(base.source,target);change(proposal.source);setConversion(proposal)}catch(err){setError(String(err instanceof Error?err.message:err))}}}>Convert to {target}</button>}

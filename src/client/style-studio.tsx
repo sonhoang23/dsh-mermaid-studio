@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {THEMES,LOOKS,FONTS,CURVES,DEFAULT_STYLE,PRESETS,checkedStyle,splitStyle,withStyle} from '../core/diagram-style'
 import type {DiagramStyle} from '../core/diagram-style'
 import {render} from './renderer'
@@ -9,6 +9,8 @@ export function StyleStudio({source,locale,onClose,onApply}:{source:string;local
   const [style,setStyle]=useState<DiagramStyle>(()=>{try{return splitStyle(source).style??DEFAULT_STYLE}catch{return DEFAULT_STYLE}})
   const [saved,setSaved]=useState(personal),[presetName,setPresetName]=useState(''),[selected,setSelected]=useState(''),[result,setResult]=useState<{source:string;url:string;error:string}>({source:'',url:'',error:''})
   const [notice,setNotice]=useState('')
+  const themeSelect=useRef<HTMLSelectElement>(null)
+  useEffect(()=>{themeSelect.current?.focus({preventScroll:true})},[])
   const vi=locale==='vi',t=(en:string,v:string)=>vi?v:en
   let next='',error='';try{next=withStyle(source,style)}catch(e){error=String(e instanceof Error?e.message:e)}
   useEffect(()=>{
@@ -23,7 +25,7 @@ export function StyleStudio({source,locale,onClose,onApply}:{source:string;local
     <header><strong>Style Studio</strong><button type="button" aria-label="Close Style Studio" onClick={onClose}>{t('Close','Đóng')}</button></header>
     <div className="mg-style-body">
       <div className="mg-style-fields">
-        <label>{t('Mermaid theme','Theme biểu đồ')}<select aria-label="Mermaid theme" value={style.theme} onChange={e=>setStyle(s=>({...s,theme:e.target.value as DiagramStyle['theme'],colors:undefined}))}>{THEMES.map(x=><option key={x}>{x}</option>)}</select></label>
+        <label>{t('Mermaid theme','Theme biểu đồ')}<select ref={themeSelect} aria-label="Mermaid theme" value={style.theme} onChange={e=>setStyle(s=>({...s,theme:e.target.value as DiagramStyle['theme'],colors:undefined}))}>{THEMES.map(x=><option key={x}>{x}</option>)}</select></label>
         <label>Look<select aria-label="Diagram look" value={style.look} onChange={e=>setStyle(s=>({...s,look:e.target.value as DiagramStyle['look']}))}>{LOOKS.map(x=><option key={x}>{x}</option>)}</select></label>
         <div className="mg-style-presets">{Object.entries(PRESETS).map(([name,p])=><button type="button" key={name} onClick={()=>setStyle(s=>({...p,look:s.look,font:s.font,curve:s.curve,size:s.size}))}><span className="mg-style-swatches">{[p.colors!.primaryColor,p.colors!.primaryBorderColor,p.colors!.secondaryColor,p.colors!.tertiaryColor].map((c,i)=><i key={i} style={{background:c}}/>)}</span>{name}</button>)}</div>
         <label>Font<select value={style.font} onChange={e=>setStyle(s=>({...s,font:e.target.value as DiagramStyle['font']}))}>{FONTS.map(x=><option key={x}>{x}</option>)}</select></label>
