@@ -35,8 +35,8 @@ async function imageReady(locator){await visible(locator);await locator.evaluate
 async function enabled(locator){await locator.waitFor({state:'visible',timeout:20000});await locator.page().waitForFunction(el=>!el.disabled,await locator.elementHandle(),{timeout:20000})}
 async function checkSource(page,pattern){const area=page.getByRole('textbox',{name:'Mermaid source',exact:true});await visible(area);assert.match(await area.inputValue(),pattern)}
 async function compact(page){return await page.locator('.dsh-mermaid-studio').getAttribute('data-compact')==='true'}
-async function openActions(page){const more=page.getByRole('button',{name:'Studio actions',exact:true});if(await more.isVisible()&&await more.getAttribute('aria-expanded')!=='true')await more.click()}
-async function closeActions(page){const more=page.getByRole('button',{name:'Studio actions',exact:true});if(await more.isVisible()&&await more.getAttribute('aria-expanded')==='true')await more.click()}
+async function openActions(page){const more=page.getByRole('button',{name:/^(?:Studio actions|Thao tác Studio)$/});if(await more.isVisible()&&await more.getAttribute('aria-expanded')!=='true')await more.click()}
+async function closeActions(page){const more=page.getByRole('button',{name:/^(?:Studio actions|Thao tác Studio)$/});if(await more.isVisible()&&await more.getAttribute('aria-expanded')==='true')await more.click()}
 async function action(page,name){await openActions(page);await page.getByRole('button',{name,exact:true}).click()}
 async function ready(page){const add=page.getByRole('button',{name:'Add Process',exact:true});if(await compact(page)&&!await add.isVisible())await page.getByRole('button',{name:'Elements',exact:true}).click();await enabled(add)}
 async function download(page,name,verify){
@@ -121,9 +121,9 @@ try{
         await visible(page.getByRole('region',{name:'Style Studio'}))
         await page.keyboard.press('Control+k')
         await visible(commands)
+        assert.equal(await page.getByRole('region',{name:'Style Studio'}).count(),0)
         await commands.getByRole('textbox',{name:'Search commands'}).fill('Inspect diagram')
         await page.keyboard.press('Enter')
-        assert.equal(await page.getByRole('region',{name:'Style Studio'}).count(),0)
         await visible(page.getByRole('region',{name:'Diagram inspection'}))
         await page.getByRole('button',{name:'Close inspection',exact:true}).click()
         assert.equal(await page.getByRole('region',{name:'Diagram inspection'}).count(),0)
@@ -135,6 +135,14 @@ try{
         await visible(commands)
         await page.keyboard.press('Escape')
         assert.equal(await commands.count(),0)
+        await action(page,'Templates')
+        await page.getByLabel('Diagram templates').getByRole('button',{name:/^Flowchart/}).click()
+        assert.equal(await page.getByLabel('Diagram templates').count(),0)
+        await page.keyboard.press('Control+k')
+        await visible(commands)
+        await page.keyboard.press('Escape')
+        assert.equal(await commands.count(),0)
+        await page.getByRole('button',{name:'Source',exact:true}).click()
       }
       const original=await page.getByRole('textbox',{name:'Mermaid source',exact:true}).inputValue()
       await action(page,'Review change')

@@ -6,6 +6,7 @@ export const VI={
  'More':'Thêm','Commands':'Lệnh','Export':'Xuất','Focus canvas':'Tập trung canvas','Standard layout':'Bố cục chuẩn','Open from Workspace':'Mở từ Workspace','Save to Workspace':'Lưu vào Workspace','Save As':'Lưu bản sao','Mermaid validation:':'Kiểm tra Mermaid:','Go to line':'Đến dòng',
  'Fit preview':'Vừa khung xem','No valid preview yet.':'Chưa có bản xem trước hợp lệ.','Close templates':'Đóng mẫu','Import Markdown':'Nhập Markdown','Recover draft':'Khôi phục bản nháp','Backup draft':'Sao lưu bản nháp','Choose Mermaid block':'Chọn khối Mermaid',
  'Studio layout':'Bố cục Studio','Mermaid auto layout':'Bố cục Mermaid tự động','Style Studio':'Studio giao diện','Search templates':'Tìm mẫu','Diagram type':'Loại biểu đồ','Favorites only':'Chỉ mục yêu thích','Export updated Markdown':'Xuất Markdown đã sửa','Close commands':'Đóng bảng lệnh','Search commands':'Tìm lệnh','Type a command':'Nhập tên lệnh','No matching commands.':'Không có lệnh phù hợp.',
- 'Diagram':'Biểu đồ','Code':'Mã nguồn'
+ 'Diagram':'Biểu đồ','Code':'Mã nguồn',
+ 'Preview layout':'Bố cục xem trước','Preview controls':'Điều khiển xem trước','Preview zoom out':'Thu nhỏ xem trước','Preview zoom in':'Phóng to xem trước','Mermaid diagram preview':'Xem trước biểu đồ Mermaid','Quick save to workspace':'Lưu nhanh vào workspace','Studio actions':'Thao tác Studio','Close Studio actions':'Đóng thao tác Studio','Studio action panel':'Bảng thao tác Studio','Split pane':'Khung chia đôi','Diagram inspection':'Kiểm tra biểu đồ'
 } as const
 export function translate(locale:Locale,key:keyof typeof VI):string{return locale==='vi'?VI[key]:key}
