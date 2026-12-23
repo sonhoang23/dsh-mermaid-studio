@@ -331,7 +331,9 @@ export function Studio({workspace,workspaceContext,onChooseFence,visible,onToolb
     window.addEventListener('beforeunload',warn)
     return ()=>window.removeEventListener('beforeunload',warn)
   },[access,dirty])
-  const openPicker=(kind:'open'|'save')=>{setActionsOpen(false);setTemplatesOpen(false);setExportOpen(false);setStyleOpen(false);setFamiliesOpen(false);setInspectionOpen(false);setCandidateBase(undefined);setMarkdownOpen(false);setConflictReview(undefined);setWorkspacePicker(kind)}
+  const focusStudio=useCallback(()=>studioRef.current?.focus({preventScroll:true}),[])
+  const closeOverlays=()=>{setActionsOpen(false);setTemplatesOpen(false);setExportOpen(false);setStyleOpen(false);setFamiliesOpen(false);setInspectionOpen(false);setCandidateBase(undefined);setMarkdownOpen(false);setMarkdownFile(undefined);setConflictReview(undefined);setWorkspacePicker(undefined)}
+  const openPicker=(kind:'open'|'save')=>{closeOverlays();setWorkspacePicker(kind)}
   const commands:Command[]=[
     ...((mode==='Visual'||mode==='Split'&&(!compact||splitPane==='visual'))&&flow.ok&&flow.kind==='flowchart'?canvasCommands.current.map(c=>({...c,run:()=>{const active=canvasCommands.current.find(x=>x.id===c.id);if(active&&!active.disabled)active.run()}})):[]),
     ...(['Visual','Source','Split','Preview'] as Mode[]).map(m=>({id:m,label:'Show '+m,run:()=>setMode(m)})),
@@ -340,11 +342,11 @@ export function Studio({workspace,workspaceContext,onChooseFence,visible,onToolb
     {id:'open',label:'Open from Workspace',keywords:'file recent',disabled:!workspaceContext||busy||fileBusy,run:()=>openPicker('open')},
     {id:'save',label:'Save',disabled:(!access&&!workspaceContext)||busy||fileBusy||!!access&&saveDisabled,run:()=>access?void save():openPicker('save')},
     {id:'saveas',label:'Save As',disabled:!workspaceContext||busy||fileBusy,run:()=>openPicker('save')},
-    {id:'style-studio',label:'Style Studio',keywords:'theme palette look colors',disabled:busy||fileBusy,run:()=>{setStyleOpen(true);setFamiliesOpen(false)}},
-    {id:'families',label:'Diagram families',keywords:'types examples catalog',run:()=>setFamiliesOpen(true)},
-    {id:'new',label:'New diagram from template',disabled:!!workspace||busy,run:()=>{setTemplateQuery('');setTemplatesOpen(true)}},
-    {id:'inspect',label:'Inspect diagram',run:()=>setInspectionOpen(true)},
-    {id:'review',label:'Review / format / convert diagram',disabled:busy||fileBusy,run:()=>setCandidateBase(scope())},
+    {id:'style-studio',label:'Style Studio',keywords:'theme palette look colors',disabled:busy||fileBusy,run:()=>{closeOverlays();setStyleOpen(true)}},
+    {id:'families',label:'Diagram families',keywords:'types examples catalog',run:()=>{closeOverlays();setFamiliesOpen(true)}},
+    {id:'new',label:'New diagram from template',disabled:!!workspace||busy,run:()=>{closeOverlays();setTemplateQuery('');setTemplatesOpen(true)}},
+    {id:'inspect',label:'Inspect diagram',run:()=>{closeOverlays();setInspectionOpen(true)}},
+    {id:'review',label:'Review / format / convert diagram',disabled:busy||fileBusy,run:()=>{closeOverlays();setCandidateBase(scope())}},
     {id:'mmd',label:'Export Mermaid MMD',run:()=>download(filename,source,'text/plain;charset=utf-8')},
     {id:'md',label:'Export Markdown',run:()=>download(baseName+'.md',markdownFence(source),'text/markdown;charset=utf-8')},
     {id:'svg',label:'Export SVG',disabled:!exportSvg,run:()=>download(baseName+'.svg',exportSvg,'image/svg+xml')},
@@ -355,7 +357,6 @@ export function Studio({workspace,workspaceContext,onChooseFence,visible,onToolb
     ...(['host','light','dark'] as Theme[]).map(theme=>({id:'theme-'+theme,label:'Theme '+theme,run:()=>setTheme(theme)}))
   ]
   return <section ref={studioRef} tabIndex={-1} data-compact={compact?'true':'false'} lang={locale} data-mg-theme={theme} className={'dsh-mermaid-studio'+(expanded?' mg-expanded':'')} onKeyDown={e=>{
-    const focusStudio=()=>studioRef.current?.focus({preventScroll:true})
     if(e.key==='Escape'&&workspacePicker){return}
     if(e.key==='Escape'&&conflictReview){e.stopPropagation();setConflictReview(undefined);focusStudio();return}
     if(e.key==='Escape'&&candidateBase){e.stopPropagation();setCandidateBase(undefined);focusStudio();return}
@@ -391,11 +392,11 @@ export function Studio({workspace,workspaceContext,onChooseFence,visible,onToolb
       {compact&&actionsOpen&&<button type="button" className="mg-menu-backdrop" aria-label="Close Studio actions" onClick={()=>setActionsOpen(false)}/>}
       <div className="mg-studio-actions" hidden={compact&&!actionsOpen} aria-label="Studio action panel" onClick={e=>{if(compact&&e.target instanceof Element&&e.target.closest('button:not(:disabled)')&&!e.target.closest('[data-keep-menu]')){setActionsOpen(false);setExportOpen(false)}}}>
       <button type="button" onClick={()=>{setActionsOpen(false);setCommandsOpen(true)}}>{t('Commands')}</button>
-      <button type="button" disabled={busy||fileBusy} onClick={()=>{setStyleOpen(true);setFamiliesOpen(false);setTemplatesOpen(false);setActionsOpen(false)}}>{t('Style Studio')}</button>
+      <button type="button" disabled={busy||fileBusy} onClick={()=>{closeOverlays();setStyleOpen(true)}}>{t('Style Studio')}</button>
       {workspaceContext&&<><button type="button" disabled={busy||fileBusy} onClick={()=>openPicker('open')}>{t('Open from Workspace')}</button><button type="button" disabled={busy||fileBusy} onClick={()=>openPicker('save')}>{t(workspace?'Save As':'Save to Workspace')}</button></>}
       {onChooseFence&&<button type="button" disabled={busy||fileBusy} onClick={()=>{if(!dirty||window.confirm('Discard unsaved changes to this block? Export the draft first if needed.'))onChooseFence()}}>{t('Choose Mermaid block')}</button>}
-      {!workspace&&<button disabled={busy} onClick={()=>{setTemplateQuery('');setTemplatesOpen(true)}} >{t('New')}</button>}
-      {!workspace&&<button disabled={busy} aria-pressed={templatesOpen} onClick={()=>{setTemplateQuery('');setTemplatesOpen(v=>!v)}} >{t('Templates')}</button>}
+      {!workspace&&<button disabled={busy} onClick={()=>{closeOverlays();setTemplateQuery('');setTemplatesOpen(true)}} >{t('New')}</button>}
+      {!workspace&&<button disabled={busy} aria-pressed={templatesOpen} onClick={()=>{const next=!templatesOpen;closeOverlays();if(next){setTemplateQuery('');setTemplatesOpen(true)}}} >{t('Templates')}</button>}
       {!workspace&&<button disabled={busy} onClick={()=>{if(source===savedSource.current||window.confirm('Replace the current draft? Export it first if needed.'))input.current?.click()}} >{t('Import')}</button>}
       {workspace&&<><button disabled={busy||fileBusy} onClick={()=>void reload()}>{t(reloading?'Reloading…':'Reload')}</button>{!workspace.markdown&&<button type="button" disabled={busy||fileBusy||!dirty||!validMtime(baselineTime)} onClick={()=>void compareDisk()} >{t('Compare disk')}</button>}</>}
       <input ref={input} hidden type="file" accept=".mmd,.mermaid,.txt,.md,.markdown,.json" onChange={async e=>{
@@ -409,7 +410,7 @@ export function Studio({workspace,workspaceContext,onChooseFence,visible,onToolb
           else{ensureTextSize(text);openDocument(text,f.name)}
         }catch(err){setIssue(String(err instanceof Error?err.message:err))}
       }}/>
-      {!workspace&&<><button type="button" disabled={busy} aria-pressed={markdownOpen} onClick={()=>{setMarkdownFile(undefined);setMarkdownOpen(v=>!v)}}>{t('Import Markdown')}</button><button type="button" disabled={busy} onClick={()=>backupInput.current?.click()}>{t('Recover draft')}</button></>}
+      {!workspace&&<><button type="button" disabled={busy} aria-pressed={markdownOpen} onClick={()=>{const next=!markdownOpen;closeOverlays();if(next){setMarkdownFile(undefined);setMarkdownOpen(true)}}}>{t('Import Markdown')}</button><button type="button" disabled={busy} onClick={()=>backupInput.current?.click()}>{t('Recover draft')}</button></>}
       {markdownBinding&&<button type="button" onClick={()=>{try{download(markdownBinding.filename.replace(/\.(md|markdown)$/i,'')+'-edited.md',exportMarkdown(markdownBinding,source),'text/markdown;charset=utf-8');setExportStatus('Updated Markdown copy exported.')}catch(err){setIssue(String(err instanceof Error?err.message:err))}}}>{t('Export updated Markdown')}</button>}
       <button type="button" onClick={()=>{try{download(baseName+'.mermaid-draft.json',createBackup(filename,source,saved),'application/json');setExportStatus('Draft backup exported. Keep this file private.')}catch(err){setIssue(String(err instanceof Error?err.message:err))}}}>{t('Backup draft')}</button>
       {!workspace&&<input ref={backupInput} type="file" hidden accept=".json,application/json" onChange={async e=>{
@@ -431,21 +432,21 @@ export function Studio({workspace,workspaceContext,onChooseFence,visible,onToolb
       <button onClick={()=>void copy(source)} >{t('Copy MMD')}</button><button onClick={()=>void copy(markdownFence(source))} >{t('Copy MD')}</button></div>
       <button className="mg-menu-expand" aria-pressed={expanded} onClick={()=>setExpanded(v=>!v)}>{t(expanded?'Restore':'Expand')}</button>
 
-      <button type="button" aria-pressed={inspectionOpen} onClick={()=>setInspectionOpen(v=>!v)} >{t('Inspect')}</button><button type="button" aria-pressed={Boolean(candidateBase)} disabled={busy||fileBusy} onClick={()=>setCandidateBase(v=>v?undefined:scope())} >{t('Review change')}</button>
+      <button type="button" aria-pressed={inspectionOpen} onClick={()=>{const next=!inspectionOpen;closeOverlays();if(next)setInspectionOpen(true)}} >{t('Inspect')}</button><button type="button" aria-pressed={Boolean(candidateBase)} disabled={busy||fileBusy} onClick={()=>{const next=!candidateBase;closeOverlays();if(next)setCandidateBase(scope())}} >{t('Review change')}</button>
           <div className="mg-preferences"><label>{t('Language')} <select aria-label={t('Language')} value={locale} onChange={e=>setLocale(e.target.value as Locale)}><option value="en">English</option><option value="vi">Tiếng Việt</option></select></label><label>{t('Theme')} <select aria-label={t('Theme')} value={theme} onChange={e=>setTheme(e.target.value as Theme)}><option value="host">{t('Host')}</option><option value="light">{t('Light')}</option><option value="dark">{t('Dark')}</option></select></label><button type="button" onClick={()=>{if(window.confirm(locale==='vi'?'Khôi phục cấu hình giao diện mặc định?':'Reset Studio preferences?'))resetStudioPreferences()}}>{locale==='vi'?'Đặt lại cấu hình':'Reset preferences'}</button>{preferencesStorageFailed()&&<small role="status">{locale==='vi'?'Không thể lưu cấu hình trên trình duyệt này.':'Preferences could not be saved in this browser.'}</small>}</div>
 
       </div>
     </header>
     <nav className="mg-toolbar mg-mode-tabs" aria-label={t('Editor mode')}>{(['Visual','Source','Split','Preview'] as Mode[]).map(m=>
-      <button key={m} aria-pressed={mode===m} onClick={()=>setMode(m)} >{t(m)}</button>)}<button ref={familiesTrigger} type="button" className="mg-families-trigger" aria-expanded={familiesOpen} aria-label="Diagram families" onClick={()=>{setFamiliesOpen(v=>!v);setTemplatesOpen(false);setActionsOpen(false)}}>{locale==='vi'?'Loại biểu đồ':'Diagram families'} ({FAMILIES.length})</button></nav>
+      <button key={m} aria-pressed={mode===m} onClick={()=>setMode(m)} >{t(m)}</button>)}<button ref={familiesTrigger} type="button" className="mg-families-trigger" aria-expanded={familiesOpen} aria-label="Diagram families" onClick={()=>{const next=!familiesOpen;closeOverlays();if(next)setFamiliesOpen(true)}}>{locale==='vi'?'Loại biểu đồ':'Diagram families'} ({FAMILIES.length})</button></nav>
 
-    {compact&&mode==='Split'&&<div className="mg-split-switch" aria-label="Split pane"><button aria-pressed={splitPane==='visual'} onClick={()=>setSplitPane('visual')}>Diagram</button><button aria-pressed={splitPane==='source'} onClick={()=>setSplitPane('source')}>Code</button></div>}
-    {styleOpen&&<StyleStudio key={documentKey} source={source} locale={locale} onClose={()=>{setStyleOpen(false);studioRef.current?.focus({preventScroll:true})}} onApply={(next,base)=>{if(sourceRef.current!==base||filePending.current||mutationPending.current)return false;try{ensureTextSize(next)}catch{return false}commit(next);return true}}/>}
+    {compact&&mode==='Split'&&<div className="mg-split-switch" aria-label="Split pane"><button aria-pressed={splitPane==='visual'} onClick={()=>setSplitPane('visual')}>{t('Diagram')}</button><button aria-pressed={splitPane==='source'} onClick={()=>setSplitPane('source')}>{t('Code')}</button></div>}
+    {styleOpen&&<StyleStudio key={documentKey} source={source} locale={locale} onClose={()=>{setStyleOpen(false);focusStudio()}} onApply={(next,base)=>{if(sourceRef.current!==base||filePending.current||mutationPending.current)return false;try{ensureTextSize(next)}catch{return false}commit(next);return true}}/>}
     {familiesOpen&&<DiagramFamilies kind={flow.kind} locale={locale} onClose={closeFamilies} onNew={workspaceContext?.newDiagram?kind=>{try{workspaceContext.newDiagram!(kind);closeFamilies()}catch(err){setIssue(String(err instanceof Error?err.message:err))}}:undefined} onUse={!workspace&&!busy&&!fileBusy?family=>{if(sourceRef.current!==savedSource.current&&!window.confirm('Replace the current draft with this template? Export it first if needed.'))return;openDocument(family.template.source,family.template.id+'.mmd');setMode(family.visual?'Visual':'Source');closeFamilies()}:undefined} onDownload={family=>download(family.template.id+'.mmd',family.template.source,'text/plain;charset=utf-8')}/>}
-    {commandsOpen&&<CommandPalette locale={locale} commands={commands} onClose={()=>{setCommandsOpen(false);studioRef.current?.focus({preventScroll:true})}}/>}
-    {workspacePicker&&workspaceContext&&<WorkspacePicker key={workspacePicker+recentKey} context={{...workspaceContext,open:path=>{setRecentState(v=>({key:recentKey,paths:rememberRecent(v.key===recentKey?v.paths:[],path)}));workspaceContext.open(path)}}} recent={recent} mode={workspacePicker} currentPath={workspace?.path} source={source} filename={filename} busy={busy||fileBusy} onClose={()=>{setWorkspacePicker(undefined);studioRef.current?.focus({preventScroll:true})}}/>}
+    {commandsOpen&&<CommandPalette locale={locale} commands={commands} onClose={()=>{setCommandsOpen(false);focusStudio()}}/>}
+    {workspacePicker&&workspaceContext&&<WorkspacePicker key={workspacePicker+recentKey} context={{...workspaceContext,open:path=>{setRecentState(v=>({key:recentKey,paths:rememberRecent(v.key===recentKey?v.paths:[],path)}));workspaceContext.open(path)}}} recent={recent} mode={workspacePicker} currentPath={workspace?.path} source={source} filename={filename} busy={busy||fileBusy} onClose={()=>{setWorkspacePicker(undefined);focusStudio()}}/>}
     {!workspace&&templatesOpen&&<div className="mg-template-picker" aria-label={t('Diagram templates')}>
-      {compact&&<div className="mg-mobile-sheet-heading"><strong>{t('Templates')}</strong><button type="button" onClick={()=>{setTemplatesOpen(false);studioRef.current?.focus({preventScroll:true})}}>{t('Close templates')}</button></div>}
+      {compact&&<div className="mg-mobile-sheet-heading"><strong>{t('Templates')}</strong><button type="button" onClick={()=>{setTemplatesOpen(false);focusStudio()}}>{t('Close templates')}</button></div>}
       <label className="mg-template-search">{t('Search templates')}<input ref={templateSearch} value={templateQuery} onChange={e=>setTemplateQuery(e.target.value)} placeholder={t('Diagram type')}/></label><label className="mg-template-search"><input type="checkbox" checked={favoriteOnly} onChange={e=>setFavoriteOnly(e.target.checked)}/>{t('Favorites only')}</label>
       {!favoriteOnly&&('workflow design ads data professional'.includes(templateQuery.trim().toLowerCase()))&&<div className="mg-template-card"><button type="button" disabled={busy} onClick={()=>{if(source!==savedSource.current&&!window.confirm('Replace the current draft with this template? Export it first if needed.'))return;try{openDocument(workflowDesignTemplate(),'workflow-design.mmd');setMode('Visual');setTemplatesOpen(false)}catch(e){setIssue(String(e instanceof Error?e.message:e))}}}><strong>Workflow design</strong><span>Grouped channels, data, decisions and notes</span><small>Advanced Design + Studio layout</small></button></div>}
       {[...DIAGRAMS].sort((a,b)=>Number(favorites.includes(b.kind))-Number(favorites.includes(a.kind))).flatMap(d=>d.template&&(!favoriteOnly||favorites.includes(d.kind))&&(d.label+' '+d.template.label+' '+d.kind).toLowerCase().includes(templateQuery.trim().toLowerCase())?[<div className="mg-template-card" key={d.kind}><button type="button" disabled={busy} onClick={()=>{
@@ -454,21 +455,21 @@ export function Studio({workspace,workspaceContext,onChooseFence,visible,onToolb
         openDocument(template.source,template.id+'.mmd');setMode(d.visual?'Visual':'Source');setTemplatesOpen(false)
       }}><strong>{d.label}</strong><span>{d.template.label}</span><small>{d.visual?'Visual + Source':'Source + Preview'}</small></button><button type="button" className="mg-template-favorite" aria-label={'Favorite '+d.label} aria-pressed={favorites.includes(d.kind)} onClick={()=>setFavorites(v=>v.includes(d.kind)?v.filter(k=>k!==d.kind):[...v,d.kind])}>{favorites.includes(d.kind)?'★':'☆'}</button></div>]:[])}
     </div>}
-    {markdownOpen&&!workspace&&<MarkdownPicker initialFile={markdownFile} busy={busy} onClose={()=>{setMarkdownOpen(false);setMarkdownFile(undefined)}} onOpen={(text,binding)=>{
+    {markdownOpen&&!workspace&&<MarkdownPicker initialFile={markdownFile} busy={busy} onClose={()=>{setMarkdownOpen(false);setMarkdownFile(undefined);focusStudio()}} onOpen={(text,binding)=>{
       if(mutationPending.current)return
       if(sourceRef.current!==savedSource.current&&!window.confirm('Replace the current draft with this Markdown fence? Export it first if needed.'))return
       openDocument(text,binding.filename.replace(/\.(md|markdown)$/i,'')+'.mmd');setMarkdownBinding(binding);setMode('Visual')
     }}/>}
     {inspection&&<section className="mg-inspection" aria-label="Diagram inspection">
-      <div className="mg-panel-heading"><strong>{inspection.label} inspection</strong><button type="button" onClick={()=>setInspectionOpen(false)} >{t('Close inspection')}</button></div>
+      <div className="mg-panel-heading"><strong>{inspection.label} inspection</strong><button type="button" onClick={()=>{setInspectionOpen(false);focusStudio()}} >{t('Close inspection')}</button></div>
       <div>Security: {inspection.security} · Adapter: {inspection.adapter} · Renderer: {inspection.security==='blocked'?'blocked':preview.source!==source?'not checked':preview.error?'unavailable':'valid preview'}</div>
       <div>{inspection.bytes} bytes · {inspection.lines} lines</div>
       <div className="mg-inspection-metrics">{Object.entries(inspection.metrics).map(([key,value])=><span key={key}>{key}: {value}</span>)}</div>
       {inspection.diagnostics.map((d,i)=><p key={i}>{d.stage}: {d.message}</p>)}
       {inspection.insights.map((insight,i)=><p key={i}>{insight}</p>)}
     </section>}
-    {candidateBase&&<CandidateEditor base={candidateBase} current={scope()} busy={busy||fileBusy} onClose={()=>setCandidateBase(undefined)} onApply={applyCandidate}/>}
-    {conflictReview&&<WorkspaceConflictEditor review={conflictReview} busy={busy||fileBusy} stale={revision.current!==conflictReview.revision||source!==conflictReview.draft||!baseline.current||!sameSnapshot(baseline.current,conflictReview.original)} onClose={()=>setConflictReview(undefined)} onApply={adoptConflict}/>}
+    {candidateBase&&<CandidateEditor base={candidateBase} current={scope()} busy={busy||fileBusy} onClose={()=>{setCandidateBase(undefined);focusStudio()}} onApply={applyCandidate}/>}
+    {conflictReview&&<WorkspaceConflictEditor review={conflictReview} busy={busy||fileBusy} stale={revision.current!==conflictReview.revision||source!==conflictReview.draft||!baseline.current||!sameSnapshot(baseline.current,conflictReview.original)} onClose={()=>{setConflictReview(undefined);focusStudio()}} onApply={adoptConflict}/>}
     {fileStatus&&<div className="mg-status" role="status">{fileStatus}</div>}
     {workspace&&!validMtime(baselineTime)&&<div className="mg-status" role="status">No reliable file revision. Saving disabled; reload or export the draft.</div>}
     {issue && <div className="mg-status" role="alert">{issue}</div>}
