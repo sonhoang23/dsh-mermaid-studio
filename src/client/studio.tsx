@@ -146,9 +146,11 @@ export function Studio({workspace,workspaceContext,onChooseFence,visible,onToolb
   const [markdownBinding,setMarkdownBinding]=useState<MarkdownBinding>()
   const backupInput=useRef<HTMLInputElement>(null)
   const [inspectionOpen,setInspectionOpen]=useState(false)
+  const inspectionClose=useRef<HTMLButtonElement>(null)
   const [candidateBase,setCandidateBase]=useState<DraftScope>()
   const [conflictReview,setConflictReview]=useState<ConflictReview>()
   useEffect(()=>{if(templatesOpen)templateSearch.current?.focus({preventScroll:true})},[templatesOpen])
+  useEffect(()=>{if(inspectionOpen)inspectionClose.current?.focus({preventScroll:true})},[inspectionOpen])
   const inspection=useMemo(()=>inspectionOpen?analyzeDiagram(source):null,[source,inspectionOpen])
   const input=useRef<HTMLInputElement>(null)
   const memory=useRef(restoreEmbeddedLayout(initial))
@@ -302,7 +304,7 @@ export function Studio({workspace,workspaceContext,onChooseFence,visible,onToolb
       baseline.current=next.baseline;setBaselineTime(next.baseline.mtimeMs);savedSource.current=next.baseline.content;setSaved(next.baseline.content)
       const previous=sourceRef.current;sourceRef.current=next.draft;revision.current++;layoutHistory.current=emptyLayoutHistory()
       if(previous!==next.draft)setHistory(h=>({past:[...h.past,h.current].slice(-100),current:next.draft,future:[]}))
-      setConflictReview(undefined);setCandidateBase(undefined);setIssue('');setExportStatus('');setJump(undefined);setMode('Source')
+      setConflictReview(undefined);setCandidateBase(undefined);setIssue('');setExportStatus('');setJump(undefined);setMode('Source');focusStudio()
       setFileState('idle');setFileStatus('Resolved draft adopted. No file was written.');return true
     }catch(err){setFileStatus(String(err instanceof Error?err.message:err));return false}
     finally{filePending.current=false;setReloading(false)}
@@ -458,10 +460,10 @@ export function Studio({workspace,workspaceContext,onChooseFence,visible,onToolb
     {markdownOpen&&!workspace&&<MarkdownPicker initialFile={markdownFile} busy={busy} onClose={()=>{setMarkdownOpen(false);setMarkdownFile(undefined);focusStudio()}} onOpen={(text,binding)=>{
       if(mutationPending.current)return
       if(sourceRef.current!==savedSource.current&&!window.confirm('Replace the current draft with this Markdown fence? Export it first if needed.'))return
-      openDocument(text,binding.filename.replace(/\.(md|markdown)$/i,'')+'.mmd');setMarkdownBinding(binding);setMode('Visual')
+      openDocument(text,binding.filename.replace(/\.(md|markdown)$/i,'')+'.mmd');setMarkdownBinding(binding);setMode('Visual');focusStudio()
     }}/>}
-    {inspection&&<section className="mg-inspection" aria-label={t('Diagram inspection')}>
-      <div className="mg-panel-heading"><strong>{inspection.label} inspection</strong><button type="button" onClick={()=>{setInspectionOpen(false);focusStudio()}} >{t('Close inspection')}</button></div>
+    {inspection&&<section tabIndex={-1} className="mg-inspection" aria-label={t('Diagram inspection')}>
+      <div className="mg-panel-heading"><strong>{inspection.label} inspection</strong><button ref={inspectionClose} type="button" onClick={()=>{setInspectionOpen(false);focusStudio()}} >{t('Close inspection')}</button></div>
       <div>Security: {inspection.security} · Adapter: {inspection.adapter} · Renderer: {inspection.security==='blocked'?'blocked':preview.source!==source?'not checked':preview.error?'unavailable':'valid preview'}</div>
       <div>{inspection.bytes} bytes · {inspection.lines} lines</div>
       <div className="mg-inspection-metrics">{Object.entries(inspection.metrics).map(([key,value])=><span key={key}>{key}: {value}</span>)}</div>
