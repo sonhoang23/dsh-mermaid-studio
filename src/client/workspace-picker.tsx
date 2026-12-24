@@ -9,9 +9,9 @@ export function WorkspacePicker({context,mode,source,filename,busy,onClose,curre
   const [folders,setFolders]=useState<string[]>([]),[entries,setEntries]=useState<WorkspaceEntry[]>([]),[truncated,setTruncated]=useState(false)
   const [loading,setLoading]=useState(true),[saving,setSaving]=useState(false),[error,setError]=useState(''),[created,setCreated]=useState('')
   const [name,setName]=useState(()=>filename.replace(/\.(?:mmd|mermaid|md|markdown)$/i,'')+(currentPath?'-copy':'')+'.mmd'),[filter,setFilter]=useState('')
-  const [retry,setRetry]=useState(0),pending=useRef(false),alive=useRef(true)
+  const [retry,setRetry]=useState(0),pending=useRef(false),alive=useRef(true),filterInput=useRef<HTMLInputElement>(null)
   const folder=folders.at(-1)
-  useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[])
+  useEffect(()=>{alive.current=true;filterInput.current?.focus({preventScroll:true});return()=>{alive.current=false}},[])
   useEffect(()=>{
     const controller=new AbortController();setLoading(true);setError('');setEntries([]);setTruncated(false)
     const run=async()=>{
@@ -41,7 +41,7 @@ export function WorkspacePicker({context,mode,source,filename,busy,onClose,curre
     catch(err){if(alive.current){setError(String(err instanceof Error?err.message:err))}}
     finally{pending.current=false;if(alive.current)setSaving(false)}
   }
-  return <section className="mg-candidate mg-workspace-picker" aria-label={mode==='open'?'Open from Workspace':'Save to Workspace'} onKeyDown={e=>{if(e.key==='Escape'&&!saving){e.stopPropagation();onClose()}}}>
+  return <section tabIndex={-1} className="mg-candidate mg-workspace-picker" aria-label={mode==='open'?'Open from Workspace':'Save to Workspace'} onKeyDown={e=>{if(e.key==='Escape'&&!saving){e.stopPropagation();onClose()}}}>
     <div className="mg-panel-heading"><strong>{mode==='open'?'Open from Workspace':'Save to Workspace'}</strong><button type="button" disabled={saving} onClick={onClose}>Close workspace picker</button></div>
     <p className="mg-muted">Current session only. {mode==='save'?'Creates a new file; your current draft stays open.':'Open a file in a separate Studio tab.'}</p>
     <div className="mg-actions"><button type="button" disabled={saving||folders.length<2} onClick={()=>{setFolders(v=>v.slice(0,-1));setFilter('');setCreated('')}}>Up folder</button><button type="button" disabled={saving||loading} onClick={()=>setRetry(v=>v+1)}>Refresh files</button></div>
@@ -50,7 +50,7 @@ export function WorkspacePicker({context,mode,source,filename,busy,onClose,curre
     {loading&&<p role="status">Loading files…</p>}
     {truncated&&<p role="status">Listing is limited. Use the Files panel for additional entries.</p>}
     {mode==='open'&&recent.length>0&&<div className="mg-recent-files"><strong>Recent in this Studio</strong>{recent.map(path=><button key={path} type="button" disabled={busy||loading} onClick={async()=>{try{const root=await workspaceRoot(service,scope);if(!pathKey(path).startsWith(pathKey(root)+'/'))throw Error('Recent file is outside current workspace.');const parts=path.replace(/\\/g,'/').split('/').slice(root.replace(/\\/g,'/').replace(/\/+$/,'').split('/').length);let parent=root;for(let i=0;i<parts.length;i++){const listing=await workspaceEntries(service,scope,parent);const entry=listing.entries.find(e=>e.name===parts[i]&&e.isDir===(i<parts.length-1));if(!entry)throw Error('Recent file is no longer available.');parent=entry.path}if(alive.current){context.open(parent);onClose()}}catch(err){if(alive.current)setError(String(err instanceof Error?err.message:err))}}}>{path.split(/[\\/]/).pop()}</button>)}</div>}
-    <label>Filter files<input value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Name"/></label>
+    <label>Filter files<input ref={filterInput} value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Name"/></label>
     <div className="mg-workspace-entries">{entries.filter(e=>(mode==='open'||e.isDir)&&e.name.toLowerCase().includes(filter.toLowerCase())).map(e=><button type="button" key={e.path} disabled={saving||busy} onClick={()=>{if(e.isDir){setFolders(v=>[...v,e.path]);setFilter('');setCreated('')}else{context.open(e.path);onClose()}}}>{e.isDir?'Folder · ':'File · '}{e.name}</button>)}</div>
     {mode==='save'&&<><label>New filename<input value={name} disabled={saving||!!created} maxLength={120} onChange={e=>setName(e.target.value)}/></label><button type="button" disabled={saving||busy||loading||!folder||!!created} onClick={()=>void save()}>{saving?'Creating file…':'Create and save copy'}</button><button type="button" disabled={saving||busy||loading||!folder||!!created} onClick={()=>void save(true)}>Save and open</button></>}
     {created&&<div role="status">Saved new file: {created}<button type="button" onClick={()=>{context.open(created);onClose()}}>Open saved copy</button></div>}

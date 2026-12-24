@@ -438,7 +438,7 @@ export function Studio({workspace,workspaceContext,onChooseFence,visible,onToolb
       </div>
     </header>
     <nav className="mg-toolbar mg-mode-tabs" aria-label={t('Editor mode')}>{(['Visual','Source','Split','Preview'] as Mode[]).map(m=>
-      <button key={m} aria-pressed={mode===m} onClick={()=>setMode(m)} >{t(m)}</button>)}<button ref={familiesTrigger} type="button" className="mg-families-trigger" aria-expanded={familiesOpen} aria-label="Diagram families" onClick={()=>{const next=!familiesOpen;closeOverlays();if(next)setFamiliesOpen(true)}}>{locale==='vi'?'Loại biểu đồ':'Diagram families'} ({FAMILIES.length})</button></nav>
+      <button key={m} aria-pressed={mode===m} onClick={()=>setMode(m)} >{t(m)}</button>)}<button ref={familiesTrigger} type="button" className="mg-families-trigger" aria-expanded={familiesOpen} aria-label={t('Diagram families')} onClick={()=>{const next=!familiesOpen;closeOverlays();if(next)setFamiliesOpen(true)}}>{t('Diagram families')} ({FAMILIES.length})</button></nav>
 
     {compact&&mode==='Split'&&<div className="mg-split-switch" aria-label={t('Split pane')}><button aria-pressed={splitPane==='visual'} onClick={()=>setSplitPane('visual')}>{t('Diagram')}</button><button aria-pressed={splitPane==='source'} onClick={()=>setSplitPane('source')}>{t('Code')}</button></div>}
     {styleOpen&&<StyleStudio key={documentKey} source={source} locale={locale} onClose={()=>{setStyleOpen(false);focusStudio()}} onApply={(next,base)=>{if(sourceRef.current!==base||filePending.current||mutationPending.current)return false;try{ensureTextSize(next)}catch{return false}commit(next);return true}}/>}
