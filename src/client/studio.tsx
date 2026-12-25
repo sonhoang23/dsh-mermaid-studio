@@ -404,7 +404,7 @@ export function Studio({workspace,workspaceContext,onChooseFence,visible,onToolb
       <input ref={input} hidden type="file" accept=".mmd,.mermaid,.txt,.md,.markdown,.json" onChange={async e=>{
         const el=e.currentTarget;const f=el.files?.[0];el.value=''
         if(!f)return
-        if(/\.(md|markdown)$/i.test(f.name)){setMarkdownFile(f);setMarkdownOpen(true);return}
+        if(/\.(md|markdown)$/i.test(f.name)){closeOverlays();setMarkdownFile(f);setMarkdownOpen(true);return}
         const backup=/\.json$/i.test(f.name)
         if(f.size>(backup?MAX_BACKUP_BYTES:100_000)){setIssue(backup?'Backup exceeds 500 KB.':'File exceeds 100 KB.');return}
         try{const base=revision.current;const text=await f.text();if(revision.current!==base||mutationPending.current){setIssue('Draft changed while reading the file. Import again.');return}
@@ -463,7 +463,7 @@ export function Studio({workspace,workspaceContext,onChooseFence,visible,onToolb
       openDocument(text,binding.filename.replace(/\.(md|markdown)$/i,'')+'.mmd');setMarkdownBinding(binding);setMode('Visual');focusStudio()
     }}/>}
     {inspection&&<section tabIndex={-1} className="mg-inspection" aria-label={t('Diagram inspection')}>
-      <div className="mg-panel-heading"><strong>{inspection.label} inspection</strong><button ref={inspectionClose} type="button" onClick={()=>{setInspectionOpen(false);focusStudio()}} >{t('Close inspection')}</button></div>
+      <div className="mg-panel-heading"><strong>{inspection.label} {t('inspection')}</strong><button ref={inspectionClose} type="button" onClick={()=>{setInspectionOpen(false);focusStudio()}} >{t('Close inspection')}</button></div>
       <div>Security: {inspection.security} · Adapter: {inspection.adapter} · Renderer: {inspection.security==='blocked'?'blocked':preview.source!==source?'not checked':preview.error?'unavailable':'valid preview'}</div>
       <div>{inspection.bytes} bytes · {inspection.lines} lines</div>
       <div className="mg-inspection-metrics">{Object.entries(inspection.metrics).map(([key,value])=><span key={key}>{key}: {value}</span>)}</div>

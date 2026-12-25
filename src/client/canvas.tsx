@@ -334,7 +334,7 @@ export function Canvas({ ir, onChange, busy, memory, layoutHistory, source, comp
   const keyDown=(event:ReactKeyboardEvent<HTMLDivElement>)=>{
     const target=event.target
     if(!(target instanceof HTMLElement))return
-    if(event.key==='Escape'&&designOpen){event.preventDefault();event.stopPropagation();setDesignOpen(false);return}
+    if(event.key==='Escape'&&designOpen){event.preventDefault();event.stopPropagation();setDesignOpen(false);requestAnimationFrame(()=>canvasRef.current?.focus({preventScroll:true}));return}
     if(event.key==='Escape'&&(quick||connecting||namedAdd||quickGroup)){event.preventDefault();event.stopPropagation();setQuick(undefined);setConnecting(undefined);setNamedAdd(undefined);setQuickGroup(false);return}
     if(event.key==='Escape'&&menu){event.preventDefault();event.stopPropagation();closeMenu();return}
     if(event.key==='Escape'&&compact&&(toolsOpen||searchOpen||paletteOpen||inspectorOpen||groupsOpen||classesOpen||(groupMode&&selectionOpen))){event.preventDefault();event.stopPropagation();setToolsOpen(false);setSearchOpen(false);setPaletteOpen(false);setInspectorOpen(false);setGroupsOpen(false);setClassesOpen(false);setSelectionOpen(false);canvasRef.current?.focus();return}
@@ -617,7 +617,7 @@ export function Canvas({ ir, onChange, busy, memory, layoutHistory, source, comp
       </aside></>}
     </div>
     {issue&&!inspectorOpen&&<small role="alert">{issue}</small>}
-    {designOpen&&<DesignPanel ir={ir} design={design} positions={Object.fromEntries(nodes.map(n=>[n.id,n.position]))} selected={selected??undefined} onApply={onDesignChange} onClose={()=>setDesignOpen(false)}/>}
+    {designOpen&&<DesignPanel ir={ir} design={design} positions={Object.fromEntries(nodes.map(n=>[n.id,n.position]))} selected={selected??undefined} onApply={onDesignChange} onClose={()=>{setDesignOpen(false);requestAnimationFrame(()=>canvasRef.current?.focus({preventScroll:true}))}}/>}
     <small className="mg-muted mg-canvas-hint">{ir.nodes.length} nodes · {ir.edges.length} edges · {ir.subgraphs.length} groups · {persistLayout?'Save stores node positions in the Mermaid file.':'Layout is separate from source; export/import JSON to persist manually.'} Double-click a node to edit. Ctrl/⌘+F find; Ctrl/⌘+D duplicate; Delete remove. Multi-select: Ctrl/⌘+C/V uses local copy.</small>
   </div>
 }

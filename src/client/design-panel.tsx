@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {useEffect,useRef,useState} from 'react'
 import {PORT_IDS} from '../core/connection-ports'
 import type {DiagramDesign,Annotation,NodeDesign,GroupDesign,EdgeDesign} from '../core/diagram-design'
 import {checkedDesign,gridPositions,nodeSize} from '../core/diagram-design'
@@ -22,12 +22,13 @@ export function DesignPanel({ir,design,positions,selected,onApply,onClose}:{ir:M
   const setWaypoints=(points:typeof waypoints)=>setDraft(d=>({...d,edges:{...d.edges,[active]:{...d.edges[active],waypoints:points}}}))
   const note=draft.annotations.find(a=>a.id===active)
   const noteUpdate=(key:string,value:string|number)=>setDraft(d=>({...d,annotations:d.annotations.map(a=>a.id===active?{...a,[key]:value}:a)}))
-  const [columns,setColumns]=useState(3),[gap,setGap]=useState(30),[gridGroup,setGridGroup]=useState(''),[gx,setGx]=useState(0),[gy,setGy]=useState(0)
+  const [columns,setColumns]=useState(3),[gap,setGap]=useState(30),[gridGroup,setGridGroup]=useState(''),[gx,setGx]=useState(0),[gy,setGy]=useState(0),closeBtn=useRef<HTMLButtonElement>(null)
+  useEffect(()=>{closeBtn.current?.focus({preventScroll:true})},[])
   const numInput=(label:string,value:number,min:number,max:number,change:(v:number)=>void,step=1)=><label key={label}>{label}<input aria-label={label} type="number" min={min} max={max} step={step} value={value} onChange={e=>change(Number(e.target.value))}/></label>
   const newNote=(kind:Annotation['kind'])=>{let i=1;while(draft.annotations.some(a=>a.id==='Note'+i))i++;const id='Note'+i;const note:Annotation={id,kind,text:kind==='title'?'Diagram title':kind==='divider'?'':'Note',x:0,y:-100,width:kind==='title'?600:kind==='divider'?400:300,height:kind==='note'?160:kind==='divider'?10:60,fill:kind==='note'?'#fff7d9':'#fce4e4',stroke:'#b87b7b',ink:'#334155',fontSize:kind==='title'?24:14};setDraft(d=>({...d,annotations:[...d.annotations,note]}));setTarget(id)}
   const apply=()=>{try{if(!onApply(checkedDesign(draft),Object.keys(moves).length?moves:undefined))throw Error('Diagram changed or design could not be applied.');onClose()}catch(e){setIssue(String(e instanceof Error?e.message:e))}}
-  return <section className="mg-design-panel" role="region" aria-label="Advanced Design" onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();onClose()}}}>
-    <header><strong>Advanced Design</strong><button type="button" onClick={onClose}>Close design</button></header>
+  return <section tabIndex={-1} className="mg-design-panel" role="region" aria-label="Advanced Design" onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();onClose()}}}>
+    <header><strong>Advanced Design</strong><button ref={closeBtn} type="button" onClick={onClose}>Close design</button></header>
     <nav aria-label="Design object type">{(['node','group','edge','annotation','grid'] as Kind[]).map(k=><button type="button" key={k} aria-pressed={kind===k} onClick={()=>{setKind(k);setTarget('')}}>{k==='annotation'?'Annotations':k==='grid'?'Grid layout':k[0].toUpperCase()+k.slice(1)}</button>)}</nav>
     <div className="mg-design-scroll">
     {kind!=='grid'&&<label>Object<select aria-label="Design object" value={active} onChange={e=>setTarget(e.target.value)}><option value="" disabled>Choose object</option>{list.map(x=><option key={x.id} value={x.id}>{x.label} · {x.id}</option>)}</select></label>}

@@ -13,7 +13,7 @@ export function CommandPalette({commands,onClose,locale='en'}:{commands:Command[
     if(activeIndex>=0)list.current?.querySelector<HTMLButtonElement>('[data-active="true"]')?.scrollIntoView({block:'nearest'})
   },[activeIndex])
   const run=(c:Command)=>{onClose(false);c.run()}
-  return <section className="mg-candidate mg-command-palette" aria-label="Command palette" onKeyDown={e=>{
+  return <section className="mg-candidate mg-command-palette" aria-label={t('Command palette')} onKeyDown={e=>{
     if(e.key==='Escape'){e.preventDefault();e.stopPropagation();onClose(true)}
     if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();setIndex(i=>results.length?Math.max(0,Math.min(results.length-1,(i>=results.length?results.length-1:i)+(e.key==='ArrowDown'?1:-1))):0)}
     if(e.key==='Home'&&results.length){e.preventDefault();setIndex(0)}
