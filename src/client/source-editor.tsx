@@ -1,8 +1,11 @@
 import { useEffect,useRef,useState } from 'react'
 import {MAX_SOURCE_BYTES} from '../core/workspace'
 import { lineRange } from '../core/editor-helpers'
+import {translate} from './studio-preferences'
+import type {Locale} from './studio-preferences'
 export interface LineRequest {line:number;request:number}
-export function SourceEditor({source,onChange,readOnly,jump}:{source:string;onChange:(source:string)=>void;readOnly:boolean;jump?:LineRequest}){
+export function SourceEditor({source,onChange,readOnly,jump,locale='en'}:{source:string;onChange:(source:string)=>void;readOnly:boolean;jump?:LineRequest;locale?:Locale}){
+  const t=(key:Parameters<typeof translate>[1])=>translate(locale,key)
   const area=useRef<HTMLTextAreaElement>(null),gutter=useRef<HTMLDivElement>(null)
   const [line,setLine]=useState(''),[cursor,setCursor]=useState(1)
   const count=source.split('\n').length
@@ -21,10 +24,10 @@ export function SourceEditor({source,onChange,readOnly,jump}:{source:string;onCh
   }
   return <div className="mg-source-editor">
     <div className="mg-source-toolbar">
-      <span className="mg-muted">Line {Math.min(cursor,count)} / {count} · {source.length} characters</span>
+      <span className="mg-muted">{t('Line')} {Math.min(cursor,count)} / {count} · {source.length} {t('characters')}</span>
       <form className="mg-inline" onSubmit={e=>{e.preventDefault();navigate(Number(line))}}>
-        <label className="mg-inline">Go to <input aria-label="Go to line" type="number" min={1} max={count} value={line} onChange={e=>setLine(e.target.value)} placeholder="Line"/></label>
-        <button type="submit" disabled={!lineRange(source,Number(line))}>Go</button>
+        <label className="mg-inline">{t('Go to')} <input aria-label={t('Go to line')} type="number" min={1} max={count} value={line} onChange={e=>setLine(e.target.value)} placeholder={t('Line')}/></label>
+        <button type="submit" disabled={!lineRange(source,Number(line))}>{t('Go')}</button>
       </form>
     </div>
     <div className="mg-source-area">
