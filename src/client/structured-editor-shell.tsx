@@ -1,5 +1,7 @@
 import {useEffect,useRef,useState} from 'react'
 import type {ReactNode} from 'react'
+import {translate} from './studio-preferences'
+import type {Locale} from './studio-preferences'
 type Target={label:string;element:HTMLElement;section:boolean}
 type Menu='add'|'sections'
 const text=(el:Element|null|undefined)=>el?.textContent?.trim()??''
@@ -9,7 +11,8 @@ const context=(el:HTMLElement)=>{
 }
 const available=(el:HTMLElement)=>!el.closest('[hidden]')&&!(el instanceof HTMLButtonElement&&el.disabled)
 /** Navigate mounted controls without changing Mermaid or discarding form drafts. */
-export function StructuredEditorShell({children,preview}:{children:ReactNode;preview:ReactNode}){
+export function StructuredEditorShell({children,preview,locale='en',overlayReset=0}:{children:ReactNode;preview:ReactNode;locale?:Locale;overlayReset?:number}){
+  const t=(key:Parameters<typeof translate>[1])=>translate(locale,key)
   const root=useRef<HTMLDivElement>(null),search=useRef<HTMLInputElement>(null),trigger=useRef<HTMLButtonElement|null>(null)
   const [targets,setTargets]=useState<Target[]>([]),[menu,setMenu]=useState<Menu>(),[query,setQuery]=useState(''),[showPreview,setShowPreview]=useState(false)
   const collect=(kind:Menu)=>{
@@ -25,6 +28,7 @@ export function StructuredEditorShell({children,preview}:{children:ReactNode;pre
   }
   const close=()=>{setMenu(undefined);setQuery('');requestAnimationFrame(()=>trigger.current?.focus({preventScroll:true}))}
   useEffect(()=>{if(menu)search.current?.focus({preventScroll:true})},[menu])
+  useEffect(()=>{if(overlayReset>0){setMenu(undefined);setQuery('')}},[overlayReset])
   const jump=(target:Target)=>{
     const el=target.element
     if(!root.current?.contains(el)||!available(el)){if(menu)collect(menu);return}
@@ -39,17 +43,17 @@ export function StructuredEditorShell({children,preview}:{children:ReactNode;pre
   const filtered=targets.filter(t=>t.label.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
   return <div className="mg-structured-shell">
     <div className="mg-structured-nav">
-      <button type="button" disabled={showPreview} aria-expanded={menu==='add'} onClick={e=>{trigger.current=e.currentTarget;menu==='add'?close():collect('add')}}>Jump to add</button>
-      <button type="button" disabled={showPreview} aria-expanded={menu==='sections'} onClick={e=>{trigger.current=e.currentTarget;menu==='sections'?close():collect('sections')}}>Find section</button>
-      <button type="button" disabled={showPreview} onClick={()=>{setMenu(undefined);root.current?.querySelector('.mg-sequence-editor')?.scrollTo({top:0,behavior:'instant'})}}>Top</button>
-      <button type="button" aria-pressed={showPreview} onClick={()=>{setMenu(undefined);setQuery('');setShowPreview(v=>!v)}}>{showPreview?'Back to editor':'Diagram preview'}</button>
+      <button type="button" disabled={showPreview} aria-expanded={menu==='add'} onClick={e=>{trigger.current=e.currentTarget;menu==='add'?close():collect('add')}}>{t('Jump to add')}</button>
+      <button type="button" disabled={showPreview} aria-expanded={menu==='sections'} onClick={e=>{trigger.current=e.currentTarget;menu==='sections'?close():collect('sections')}}>{t('Find section')}</button>
+      <button type="button" disabled={showPreview} onClick={()=>{setMenu(undefined);root.current?.querySelector('.mg-sequence-editor')?.scrollTo({top:0,behavior:'instant'})}}>{t('Top')}</button>
+      <button type="button" aria-pressed={showPreview} onClick={()=>{setMenu(undefined);setQuery('');setShowPreview(v=>!v)}}>{t(showPreview?'Back to editor':'Diagram preview')}</button>
     </div>
-    {menu&&<div className="mg-structured-jumps" role="group" aria-label={menu==='add'?'Add destinations':'Section destinations'} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();close()}else if(e.key==='Enter'&&e.target===search.current&&filtered.length===1){e.preventDefault();jump(filtered[0])}}}>
-      <div className="mg-structured-search"><input ref={search} aria-label="Filter destinations" placeholder={menu==='add'?'Find an add action…':'Find a section…'} value={query} onChange={e=>setQuery(e.target.value)}/><button type="button" aria-label="Close destinations" onClick={close}>Close</button></div>
-      <small role="status">{filtered.length} destinations</small>
-      <div className="mg-structured-results">{filtered.map(t=><button type="button" key={t.label} onClick={()=>jump(t)}>{t.label}</button>)}{!filtered.length&&<small>No matching destinations.</small>}</div>
+    {menu&&<div className="mg-structured-jumps" role="group" aria-label={t(menu==='add'?'Add destinations':'Section destinations')} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();close()}else if(e.key==='Enter'&&e.target===search.current&&filtered.length===1){e.preventDefault();jump(filtered[0])}}}>
+      <div className="mg-structured-search"><input ref={search} aria-label={t('Filter destinations')} placeholder={t(menu==='add'?'Find an add action…':'Find a section…')} value={query} onChange={e=>setQuery(e.target.value)}/><button type="button" aria-label={t('Close destinations')} onClick={close}>{t('Close')}</button></div>
+      <small role="status">{filtered.length} {t('destinations')}</small>
+      <div className="mg-structured-results">{filtered.map(t=><button type="button" key={t.label} onClick={()=>jump(t)}>{t.label}</button>)}{!filtered.length&&<small>{t('No matching destinations.')}</small>}</div>
     </div>}
     <div className="mg-structured-content" hidden={showPreview} ref={root}>{children}</div>
-    {showPreview&&<div className="mg-structured-preview" role="region" aria-label="Structured diagram preview">{preview}</div>}
+    {showPreview&&<div className="mg-structured-preview" role="region" aria-label={t('Structured diagram preview')}>{preview}</div>}
   </div>
 }
