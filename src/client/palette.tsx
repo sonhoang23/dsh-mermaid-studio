@@ -1,12 +1,15 @@
 import type { NodeShape } from '../core/ir-types'
 import { EDITABLE_SHAPES } from '../core/safe-flowchart'
+import { translate } from './studio-preferences'
+import type { Locale } from './studio-preferences'
 
-export const SHAPE_NAMES:Record<NodeShape,string>={rect:'Process',round:'Rounded',stadium:'Start / End',rhombus:'Decision',subroutine:'Subroutine',cylinder:'Database',circle:'Circle',hexagon:'Preparation',asymmetric:'Asymmetric',parallelogram:'Input / Output',parallelogram_alt:'Input / Output (alt)',trapezoid:'Trapezoid',trapezoid_alt:'Trapezoid (alt)'}
+export const SHAPE_NAMES={rect:'Process',round:'Rounded',stadium:'Start / End',rhombus:'Decision',subroutine:'Subroutine',cylinder:'Database',circle:'Circle',hexagon:'Preparation',asymmetric:'Asymmetric',parallelogram:'Input / Output',parallelogram_alt:'Input / Output (alt)',trapezoid:'Trapezoid',trapezoid_alt:'Trapezoid (alt)'} as const satisfies Record<NodeShape,string>
 export const SHAPE_MIME='application/x-dsh-mermaid-shape'
 export function isPaletteShape(value:string):value is NodeShape{
   return EDITABLE_SHAPES.some(shape=>shape===value)
 }
 export function shapeLabel(shape:NodeShape):string{return SHAPE_NAMES[shape].replace(/[()]/g,'')}
+export function shapeDisplayName(locale:Locale,shape:NodeShape):string{return translate(locale,SHAPE_NAMES[shape])}
 export function ShapeIcon({shape}:{shape:NodeShape}){
   const shapes:Partial<Record<NodeShape,string>>={
     rhombus:'M26 2 50 14 26 26 2 14Z',
@@ -23,15 +26,16 @@ export function ShapeIcon({shape}:{shape:NodeShape}){
       <><rect x="3" y="3" width="46" height="22" rx={shape==='stadium'?11:shape==='round'?5:1}/>{shape==='subroutine'&&<path d="M10 3V25M42 3V25" fill="none"/>}</>}
   </svg>
 }
-export function Palette({busy,onAdd,onClose}:{busy:boolean;onAdd:(shape:NodeShape)=>void;onClose?:()=>void}){
-  return <aside className="mg-palette" aria-label="Shape palette">
-    <div className="mg-panel-heading"><strong>Elements</strong><small>Flowchart</small>{onClose&&<button type="button" onClick={onClose}>Close elements</button>}</div>
-    <div className="mg-palette-grid">{EDITABLE_SHAPES.map(shape=><button key={shape} type="button" className="mg-palette-item"
-      title={SHAPE_NAMES[shape]+' — click or drag onto canvas'} aria-label={'Add '+SHAPE_NAMES[shape]} disabled={busy}
+export function Palette({busy,locale='en',onAdd,onClose}:{busy:boolean;locale?:Locale;onAdd:(shape:NodeShape)=>void;onClose?:()=>void}){
+  const t=(key:Parameters<typeof translate>[1])=>translate(locale,key)
+  return <aside className="mg-palette" aria-label={t('Shape palette')}>
+    <div className="mg-panel-heading"><strong>{t('Elements')}</strong><small>{t('Flowchart')}</small>{onClose&&<button type="button" onClick={onClose}>{t('Close elements')}</button>}</div>
+    <div className="mg-palette-grid">{EDITABLE_SHAPES.map(shape=>{const name=shapeDisplayName(locale,shape);return <button key={shape} type="button" className="mg-palette-item"
+      title={name} aria-label={t('Add ')+name} disabled={busy}
       draggable={!busy} onClick={()=>onAdd(shape)} onDragStart={e=>{
         if(busy){e.preventDefault();return}
         e.dataTransfer.setData(SHAPE_MIME,shape);e.dataTransfer.effectAllowed='copy'
-      }}><ShapeIcon shape={shape}/><span>{SHAPE_NAMES[shape]}</span></button>)}</div>
-    <small className="mg-muted mg-palette-hint">Click or drag a shape to add it.</small>
+      }}><ShapeIcon shape={shape}/><span>{name}</span></button>})}</div>
+    <small className="mg-muted mg-palette-hint">{t('Click or drag a shape to add it.')}</small>
   </aside>
 }

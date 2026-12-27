@@ -19,7 +19,9 @@ import { EDITABLE_SHAPES, nextNodeId, safeLabel, safeColor, safeId, setEdgeKind 
 import { reconcilePositions, recordLayout, stepLayout } from '../core/layout-memory'
 import { exportLayout, importLayout, LAYOUT_LIMIT } from '../core/layout-codec'
 import type { LayoutMemory, LayoutHistory, NodePlacement } from '../core/layout-memory'
-import { Palette, SHAPE_NAMES, SHAPE_MIME, isPaletteShape, shapeLabel } from './palette'
+import { Palette, SHAPE_NAMES, SHAPE_MIME, isPaletteShape, shapeLabel, shapeDisplayName } from './palette'
+import { translate } from './studio-preferences'
+import type { Locale } from './studio-preferences'
 import {quickAdd,quickConnect,changeEndpoints} from '../core/quick-graph'
 import type {AddMode} from '../core/quick-graph'
 import { findNodes, canvasCommand } from '../core/canvas-commands'
@@ -78,7 +80,8 @@ function layout(ir: MermaidIR, memory:LayoutMemory,design:DiagramDesign=emptyDes
     data: { design:design.nodes[n.id],label: n.label, shape: n.shape, direction: ir.direction,color:n.color??ir.classes?.find(c=>c.name===n.className)?.fill,borderColor:n.borderColor??ir.classes?.find(c=>c.name===n.className)?.stroke,group:n.subgraph?groupPath(ir,n.subgraph):undefined } }))
 }
 
-export function Canvas({ ir, onChange, busy, memory, layoutHistory, source, compact=false,commandsRef,onLayoutChange,persistLayout=false,fitKey=false,overlayReset=0,onDesignChange }: { ir: MermaidIR; onChange: (next: MermaidIR,placement?:NodePlacement,ports?:PortEdit,groupPositions?:import('../core/ir-types').Positions) => Promise<boolean>; busy: boolean;memory:MutableRefObject<LayoutMemory>;layoutHistory:MutableRefObject<LayoutHistory>;source:string;compact?:boolean;commandsRef?:MutableRefObject<Command[]>;onLayoutChange?:()=>void;persistLayout?:boolean;fitKey?:boolean;overlayReset?:number;onDesignChange:(design:DiagramDesign,positions?:import('../core/ir-types').Positions)=>boolean }) {
+export function Canvas({ ir, onChange, busy, memory, layoutHistory, source, compact=false,locale='en',commandsRef,onLayoutChange,persistLayout=false,fitKey=false,overlayReset=0,onDesignChange }: { ir: MermaidIR; onChange: (next: MermaidIR,placement?:NodePlacement,ports?:PortEdit,groupPositions?:import('../core/ir-types').Positions) => Promise<boolean>; busy: boolean;memory:MutableRefObject<LayoutMemory>;layoutHistory:MutableRefObject<LayoutHistory>;source:string;compact?:boolean;locale?:Locale;commandsRef?:MutableRefObject<Command[]>;onLayoutChange?:()=>void;persistLayout?:boolean;fitKey?:boolean;overlayReset?:number;onDesignChange:(design:DiagramDesign,positions?:import('../core/ir-types').Positions)=>boolean }) {
+  const t=(key:Parameters<typeof translate>[1])=>translate(locale,key)
   const designKey=JSON.stringify(readDesign(source))
   const design=useMemo(()=>readDesign(source),[designKey])
   const [designOpen,setDesignOpen]=useState(false)
@@ -299,8 +302,8 @@ export function Canvas({ ir, onChange, busy, memory, layoutHistory, source, comp
     if(hold.current){cancelHold();return}
     held.current=false
     const target=event.target instanceof Element?event.target:null
-    if(!target||target.closest('input,select,textarea,button:not([aria-label="Quick add node"]),.react-flow__handle'))return
-    const addButton=target.closest('[aria-label="Quick add node"]')
+    if(!target||target.closest('input,select,textarea,button:not([data-quick-add="1"]),.react-flow__handle'))return
+    const addButton=target.closest('[data-quick-add="1"]')
     const nodeEl=target.closest('.react-flow__node'),edgeEl=target.closest('.react-flow__edge')
     const id=(nodeEl??edgeEl)?.getAttribute('data-id')
     if(!addButton&&!id)return
@@ -319,17 +322,17 @@ export function Canvas({ ir, onChange, busy, memory, layoutHistory, source, comp
   useEffect(()=>{
     if(!commandsRef)return
     commandsRef.current=[
-      {id:'canvas-named',label:'Add named node',disabled:busy,run:()=>{setNamedAdd('standalone');setQuick(undefined)}},
-      {id:'canvas-add',label:'Add process',keywords:'node shape N',disabled:busy,run:()=>void quickAction('standalone')},
-      {id:'canvas-named-next',label:'Add named connected node',disabled:busy||!node,run:()=>{setNamedAdd('next');setQuick(undefined)}},
-      {id:'canvas-next',label:'Add connected node',keywords:'next branch',disabled:busy||!node,run:()=>void quickAction('next')},
-      {id:'canvas-previous',label:'Add previous node',disabled:busy||!node,run:()=>void quickAction('previous')},
-      {id:'canvas-insert',label:'Insert node between connection',disabled:busy||!edge||edge.head!=='arrow',run:()=>void quickAction('insert')},
-      {id:'canvas-delete',label:'Delete selected '+(edge?'edge':'node'),disabled:busy||!selected,run:()=>void remove()},
-      {id:'canvas-edit',label:'Edit selected label',disabled:busy||!selected,run:()=>setQuick('label')},
-      {id:'canvas-connect',label:'Connect to another node',disabled:busy||!node,run:()=>{if(node){setConnecting(node.id);setQuick(undefined)}}},
-      {id:'canvas-layout',label:'Auto layout',disabled:busy,run:autoLayout},
-      {id:'canvas-fit',label:'Fit canvas',disabled:!instance,run:()=>void instance?.fitView({padding:.2})}
+      {id:'canvas-named',label:t('Add named node'),keywords:'add named node',disabled:busy,run:()=>{setNamedAdd('standalone');setQuick(undefined)}},
+      {id:'canvas-add',label:t('Add process'),keywords:'add process node shape N',disabled:busy,run:()=>void quickAction('standalone')},
+      {id:'canvas-named-next',label:t('Add named connected node'),keywords:'add named connected node',disabled:busy||!node,run:()=>{setNamedAdd('next');setQuick(undefined)}},
+      {id:'canvas-next',label:t('Add connected node'),keywords:'add connected node next branch',disabled:busy||!node,run:()=>void quickAction('next')},
+      {id:'canvas-previous',label:t('Add previous node'),keywords:'add previous node',disabled:busy||!node,run:()=>void quickAction('previous')},
+      {id:'canvas-insert',label:t('Insert node between connection'),keywords:'insert node between connection',disabled:busy||!edge||edge.head!=='arrow',run:()=>void quickAction('insert')},
+      {id:'canvas-delete',label:t(edge?'Delete selected edge':'Delete selected node'),keywords:'delete selected node edge',disabled:busy||!selected,run:()=>void remove()},
+      {id:'canvas-edit',label:t('Edit selected label'),keywords:'edit selected label',disabled:busy||!selected,run:()=>setQuick('label')},
+      {id:'canvas-connect',label:t('Connect to another node'),keywords:'connect to another node',disabled:busy||!node,run:()=>{if(node){setConnecting(node.id);setQuick(undefined)}}},
+      {id:'canvas-layout',label:t('Auto layout'),keywords:'auto layout',disabled:busy,run:autoLayout},
+      {id:'canvas-fit',label:t('Fit canvas'),keywords:'fit canvas',disabled:!instance,run:()=>void instance?.fitView({padding:.2})}
     ]
   })
   useEffect(()=>()=>{if(commandsRef)commandsRef.current=[]},[commandsRef])
@@ -337,9 +340,11 @@ export function Canvas({ ir, onChange, busy, memory, layoutHistory, source, comp
     const target=event.target
     if(!(target instanceof HTMLElement))return
     if(event.key==='Escape'&&designOpen){event.preventDefault();event.stopPropagation();setDesignOpen(false);focusCanvas();return}
+    if(event.key==='Escape'&&groupContext){event.preventDefault();event.stopPropagation();setGroupContext(undefined);focusCanvas();return}
     if(event.key==='Escape'&&(quick||connecting||namedAdd||quickGroup)){event.preventDefault();event.stopPropagation();setQuick(undefined);setConnecting(undefined);setNamedAdd(undefined);setQuickGroup(false);focusCanvas();return}
     if(event.key==='Escape'&&menu){event.preventDefault();event.stopPropagation();closeMenu();return}
-    if(event.key==='Escape'&&compact&&(toolsOpen||searchOpen||paletteOpen||inspectorOpen||groupsOpen||classesOpen||(groupMode&&selectionOpen))){event.preventDefault();event.stopPropagation();setToolsOpen(false);setSearchOpen(false);setPaletteOpen(false);setInspectorOpen(false);setGroupsOpen(false);setClassesOpen(false);setSelectionOpen(false);canvasRef.current?.focus();return}
+    if(event.key==='Escape'&&(groupsOpen||classesOpen)){event.preventDefault();event.stopPropagation();setGroupsOpen(false);setClassesOpen(false);focusCanvas();return}
+    if(event.key==='Escape'&&compact&&(toolsOpen||searchOpen||paletteOpen||inspectorOpen||(groupMode&&selectionOpen))){event.preventDefault();event.stopPropagation();setToolsOpen(false);setSearchOpen(false);setPaletteOpen(false);setInspectorOpen(false);setSelectionOpen(false);canvasRef.current?.focus();return}
     const editing=Boolean(target.closest('input,textarea,select,button,[contenteditable]:not([contenteditable="false"]),[role="textbox"]'))
     if(!editing&&!event.nativeEvent.isComposing&&!event.repeat&&!event.altKey&&(event.ctrlKey||event.metaKey)&&event.key==='Enter'&&node&&!busy){event.preventDefault();event.stopPropagation();void quickAction(event.shiftKey?'previous':'next');return}
     const command=canvasCommand(event.nativeEvent,editing)
@@ -373,30 +378,30 @@ export function Canvas({ ir, onChange, busy, memory, layoutHistory, source, comp
   }
   return <div className="mg-visual" onKeyDown={keyDown}>
     <div className="mg-toolbar mg-canvas-toolbar">
-      <button aria-pressed={paletteOpen} onClick={()=>{setPaletteOpen(v=>!v);if(compact){setSelectionOpen(false);setInspectorOpen(false);setGroupsOpen(false);setClassesOpen(false);setSearchOpen(false)}}}>Elements</button>
-      <button aria-pressed={inspectorOpen} onClick={()=>{setInspectorOpen(v=>!v);if(compact){setSelectionOpen(false);setPaletteOpen(false);setGroupsOpen(false);setClassesOpen(false);setSearchOpen(false)}}}>Inspector</button>
-      <button disabled={!instance} onClick={()=>void instance?.fitView({padding:0.2})}>Fit</button>
-      {compact&&<><button aria-expanded={searchOpen} onClick={()=>{setSearchOpen(v=>!v);if(!searchOpen)requestAnimationFrame(()=>searchRef.current?.focus());setSelectionOpen(false);setPaletteOpen(false);setInspectorOpen(false);setGroupsOpen(false);setClassesOpen(false)}}>Search</button><button aria-expanded={toolsOpen} aria-label="Canvas tools" onClick={()=>setToolsOpen(v=>!v)}>Tools</button></>}
-      {compact&&toolsOpen&&<button type="button" className="mg-menu-backdrop" aria-label="Close canvas tools" onClick={()=>setToolsOpen(false)}/>}
+      <button type="button" aria-pressed={paletteOpen} onClick={()=>{setPaletteOpen(v=>!v);if(compact){setSelectionOpen(false);setInspectorOpen(false);setGroupsOpen(false);setClassesOpen(false);setSearchOpen(false)}}}>{t('Elements')}</button>
+      <button type="button" aria-pressed={inspectorOpen} onClick={()=>{setInspectorOpen(v=>!v);if(compact){setSelectionOpen(false);setPaletteOpen(false);setGroupsOpen(false);setClassesOpen(false);setSearchOpen(false)}}}>{t('Inspector')}</button>
+      <button type="button" disabled={!instance} onClick={()=>void instance?.fitView({padding:0.2})}>{t('Fit')}</button>
+      {compact&&<><button type="button" aria-expanded={searchOpen} onClick={()=>{setSearchOpen(v=>!v);if(!searchOpen)requestAnimationFrame(()=>searchRef.current?.focus());setSelectionOpen(false);setPaletteOpen(false);setInspectorOpen(false);setGroupsOpen(false);setClassesOpen(false)}}>{t('Search')}</button><button type="button" aria-expanded={toolsOpen} aria-label={t('Canvas tools')} onClick={()=>setToolsOpen(v=>!v)}>{t('Tools')}</button></>}
+      {compact&&toolsOpen&&<button type="button" className="mg-menu-backdrop" aria-label={t('Close canvas tools')} onClick={()=>setToolsOpen(false)}/>}
       <div className="mg-canvas-tools" hidden={compact&&!toolsOpen} onClick={e=>{if(compact&&e.target instanceof Element&&e.target.closest('button:not(:disabled)'))setToolsOpen(false)}}>
-      <button type="button" disabled={busy} onClick={()=>setDesignOpen(true)}>Advanced Design</button>
-      <button aria-pressed={minimap} onClick={()=>setMinimap(v=>!v)}>Map</button>
-      <button aria-pressed={snap} onClick={()=>setSnap(v=>!v)}>Snap</button>
-      <button aria-pressed={smartAlign} onClick={()=>{setSmartAlign(v=>!v);setGuides({})}}>Smart guides</button>
-      <button aria-pressed={groupMode} onClick={()=>{switchGroup();setSelectionOpen(!compact);if(compact){setPaletteOpen(false);setInspectorOpen(false);setGroupsOpen(false);setClassesOpen(false)}}}>Multi-select</button>
-      <button aria-pressed={classesOpen} onClick={()=>{setClassesOpen(v=>!v);if(compact){setSelectionOpen(false);setGroupsOpen(false);setPaletteOpen(false);setInspectorOpen(false);setSearchOpen(false)}}}>Classes ({ir.classes?.length??0})</button>
-      <button aria-pressed={dropMembership} onClick={()=>{setDropMembership(v=>!v);setDropHighlight(undefined)}} title="Opt in: dropping changes membership; off: only move positions">Drag into groups</button>
-      <button aria-pressed={groupsOpen} onClick={()=>{setGroupsOpen(v=>!v);if(compact){setSelectionOpen(false);setClassesOpen(false);setPaletteOpen(false);setInspectorOpen(false);setSearchOpen(false)}}}>Groups ({ir.subgraphs.length})</button>
-      <label className="mg-inline">Direction <select disabled={busy} value={ir.direction} onChange={e => mutate(d => {d.direction=e.target.value as Direction})}>
+      <button type="button" disabled={busy} onClick={()=>setDesignOpen(true)}>{t('Advanced Design')}</button>
+      <button type="button" aria-pressed={minimap} onClick={()=>setMinimap(v=>!v)}>{t('Map')}</button>
+      <button type="button" aria-pressed={snap} onClick={()=>setSnap(v=>!v)}>{t('Snap')}</button>
+      <button type="button" aria-pressed={smartAlign} onClick={()=>{setSmartAlign(v=>!v);setGuides({})}}>{t('Smart guides')}</button>
+      <button type="button" aria-pressed={groupMode} onClick={()=>{switchGroup();setSelectionOpen(!compact);if(compact){setPaletteOpen(false);setInspectorOpen(false);setGroupsOpen(false);setClassesOpen(false)}}}>{t('Multi-select')}</button>
+      <button type="button" aria-pressed={classesOpen} onClick={()=>{setClassesOpen(v=>!v);if(compact){setSelectionOpen(false);setGroupsOpen(false);setPaletteOpen(false);setInspectorOpen(false);setSearchOpen(false)}}}>{t('Classes')} ({ir.classes?.length??0})</button>
+      <button type="button" aria-pressed={dropMembership} onClick={()=>{setDropMembership(v=>!v);setDropHighlight(undefined)}} title="Opt in: dropping changes membership; off: only move positions">{t('Drag into groups')}</button>
+      <button type="button" aria-pressed={groupsOpen} onClick={()=>{setGroupsOpen(v=>!v);if(compact){setSelectionOpen(false);setClassesOpen(false);setPaletteOpen(false);setInspectorOpen(false);setSearchOpen(false)}}}>{t('Groups')} ({ir.subgraphs.length})</button>
+      <label className="mg-inline">{t('Direction')} <select disabled={busy} value={ir.direction} onChange={e => mutate(d => {d.direction=e.target.value as Direction})}>
         {['TD','TB','LR','RL','BT'].map(s => <option key={s}>{s}</option>)}
       </select></label>
-      <button disabled={busy} onClick={autoLayout}>Auto layout</button>
-      <button disabled={busy||!layoutHistory.current.past.length} onClick={()=>navigateLayout('undo')}>Layout undo</button>
-      <button disabled={busy||!layoutHistory.current.future.length} onClick={()=>navigateLayout('redo')}>Layout redo</button>
-      <button disabled={busy} onClick={()=>{
+      <button type="button" disabled={busy} onClick={autoLayout}>{t('Auto layout')}</button>
+      <button type="button" disabled={busy||!layoutHistory.current.past.length} onClick={()=>navigateLayout('undo')}>{t('Layout undo')}</button>
+      <button type="button" disabled={busy||!layoutHistory.current.future.length} onClick={()=>navigateLayout('redo')}>{t('Layout redo')}</button>
+      <button type="button" disabled={busy} onClick={()=>{
         try{const data=exportLayout(source,ir.direction,ir.nodes.map(n=>n.id),memory.current),url=URL.createObjectURL(new Blob([data],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='diagram.layout.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}catch(e){setIssue(String(e instanceof Error?e.message:e))}
-      }}>Layout ↓</button>
-      <button disabled={busy} onClick={()=>layoutInput.current?.click()}>Layout ↑</button>
+      }}>{t('Layout ↓')}</button>
+      <button type="button" disabled={busy} onClick={()=>layoutInput.current?.click()}>{t('Layout ↑')}</button>
       <input ref={layoutInput} hidden type="file" accept=".json" onChange={async e=>{
         const el=e.currentTarget,file=el.files?.[0];el.value='';if(!file)return
         if(file.size>LAYOUT_LIMIT){setIssue('Layout file exceeds 100 KB.');return}
@@ -409,82 +414,82 @@ export function Canvas({ ir, onChange, busy, memory, layoutHistory, source, comp
         }catch(e){if(mounted.current)setIssue(String(e instanceof Error?e.message:e))}
       }}/>
 
-      {compact&&<button type="button" aria-pressed={panOnly} onClick={()=>setPanOnly(v=>!v)}>{panOnly?'Pan only: on':'Pan only: off'}</button>}
-      {compact&&groupMode&&<button onClick={()=>{setSelectionOpen(v=>!v);setPaletteOpen(false);setInspectorOpen(false);setGroupsOpen(false);setClassesOpen(false);setSearchOpen(false)}}>Selection actions</button>}
+      {compact&&<button type="button" aria-pressed={panOnly} onClick={()=>setPanOnly(v=>!v)}>{t(panOnly?'Pan only: on':'Pan only: off')}</button>}
+      {compact&&groupMode&&<button type="button" onClick={()=>{setSelectionOpen(v=>!v);setPaletteOpen(false);setInspectorOpen(false);setGroupsOpen(false);setClassesOpen(false);setSearchOpen(false)}}>{t('Selection actions')}</button>}
       </div>
     </div>
     <div className="mg-search-bar" hidden={compact&&!searchOpen}>
-      <label className="mg-inline">Find node <input ref={searchRef} value={query} placeholder="ID or label" onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{
+      <label className="mg-inline">{t('Find node')} <input ref={searchRef} value={query} placeholder={t('ID or label')} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{
         if(e.key==='Escape'){e.preventDefault();e.stopPropagation();setQuery('');setSearchOpen(false);canvasRef.current?.focus()}
         if(e.key==='Enter'&&matches.length){e.preventDefault();e.stopPropagation();locate(matches[0].id)}
       }}/></label>
-      {query.trim()&&<><small role="status">{matches.length} matches</small><button type="button" onClick={()=>setQuery('')}>Clear</button></>}
-      {query.trim()&&matches.length>0&&<div className="mg-search-results" aria-label="Node search results">{matches.slice(0,20).map(n=><button key={n.id} type="button" onClick={()=>locate(n.id)} title={n.label}>{n.id} · {n.label}</button>)}{matches.length>20&&<small>Refine search to see more.</small>}</div>}
+      {query.trim()&&<><small role="status">{matches.length} {t('matches')}</small><button type="button" onClick={()=>setQuery('')}>{t('Clear')}</button></>}
+      {query.trim()&&matches.length>0&&<div className="mg-search-results" aria-label={t('Node search results')}>{matches.slice(0,20).map(n=><button key={n.id} type="button" onClick={()=>locate(n.id)} title={n.label}>{n.id} · {n.label}</button>)}{matches.length>20&&<small>{t('Refine search to see more.')}</small>}</div>}
     </div>
-    {groupMode&&(!compact||selectionOpen)&&<div className="mg-group-bar" aria-label="Group actions">{compact&&<button onClick={()=>{setSelectionOpen(false);focusCanvas()}}>Hide selection actions</button>}
-      <div className="mg-actions"><strong>{groupIds.length} selected</strong><button type="button" onClick={()=>setGroupIds(ir.nodes.map(n=>n.id))}>All</button><button type="button" onClick={()=>setGroupIds([])}>Clear</button>
-      <button type="button" disabled={!groupIds.length} onClick={copyGroup}>Copy</button><button type="button" disabled={busy||!clipboard} onClick={()=>void pasteGroup()}>Paste</button>
-      <button type="button" disabled={busy||!groupIds.length} onClick={()=>void pasteGroup(copyFragment(ir,groupIds))}>Duplicate</button>
-      <button type="button" disabled={busy||!groupIds.length} onClick={()=>void deleteGroup()}>Delete</button>
-      <button type="button" disabled={busy||groupIds.length<2} onClick={()=>arrangeGroup('align-x')}>Align left</button><button type="button" disabled={busy||groupIds.length<2} onClick={()=>arrangeGroup('align-y')}>Align top</button>
-      <button type="button" disabled={busy||groupIds.length<3} onClick={()=>arrangeGroup('distribute-x')}>Space X</button><button type="button" disabled={busy||groupIds.length<3} onClick={()=>arrangeGroup('distribute-y')}>Space Y</button></div>
-      <div className="mg-group-nodes" aria-label="Select nodes">{ir.nodes.map(n=><button key={n.id} type="button" aria-pressed={groupIds.includes(n.id)} onClick={()=>toggleGroup(n.id)} title={n.label}>{n.id} · {n.label}</button>)}</div>
-      <small className="mg-muted">Click nodes to toggle selection. Copy is local to this canvas; only internal connections are copied.</small>
+    {groupMode&&(!compact||selectionOpen)&&<div className="mg-group-bar" aria-label={t('Group actions')}>{compact&&<button type="button" onClick={()=>{setSelectionOpen(false);focusCanvas()}}>{t('Hide selection actions')}</button>}
+      <div className="mg-actions"><strong>{groupIds.length} {t('selected')}</strong><button type="button" onClick={()=>setGroupIds(ir.nodes.map(n=>n.id))}>{t('All')}</button><button type="button" onClick={()=>setGroupIds([])}>{t('Clear')}</button>
+      <button type="button" disabled={!groupIds.length} onClick={copyGroup}>{t('Copy')}</button><button type="button" disabled={busy||!clipboard} onClick={()=>void pasteGroup()}>{t('Paste')}</button>
+      <button type="button" disabled={busy||!groupIds.length} onClick={()=>void pasteGroup(copyFragment(ir,groupIds))}>{t('Duplicate')}</button>
+      <button type="button" disabled={busy||!groupIds.length} onClick={()=>void deleteGroup()}>{t('Delete')}</button>
+      <button type="button" disabled={busy||groupIds.length<2} onClick={()=>arrangeGroup('align-x')}>{t('Align left')}</button><button type="button" disabled={busy||groupIds.length<2} onClick={()=>arrangeGroup('align-y')}>{t('Align top')}</button>
+      <button type="button" disabled={busy||groupIds.length<3} onClick={()=>arrangeGroup('distribute-x')}>{t('Space X')}</button><button type="button" disabled={busy||groupIds.length<3} onClick={()=>arrangeGroup('distribute-y')}>{t('Space Y')}</button></div>
+      <div className="mg-group-nodes" aria-label={t('Select nodes')}>{ir.nodes.map(n=><button key={n.id} type="button" aria-pressed={groupIds.includes(n.id)} onClick={()=>toggleGroup(n.id)} title={n.label}>{n.id} · {n.label}</button>)}</div>
+      <small className="mg-muted">{t('Click nodes to toggle selection. Copy is local to this canvas; only internal connections are copied.')}</small>
     </div>}
-    {groupsOpen&&<div className="mg-group-bar" aria-label="Subgraph manager">{groupContext&&<div className="mg-actions" role="group" aria-label="Group context actions"><button type="button" onClick={()=>showCreate(groupContext)}>Create subgroup from selection</button><button type="button" onClick={()=>{void moveMembership(selectedNodeIds,groupContext);setGroupContext(undefined)}} disabled={busy||!selectedNodeIds.length}>Add nodes directly</button><button type="button" onClick={()=>setGroupContext(undefined)}>Close menu</button></div>}{compact&&<button onClick={()=>{setGroupsOpen(false);focusCanvas()}}>Close groups</button>}
+    {groupsOpen&&<div className="mg-group-bar" aria-label={t('Subgraph manager')}>{groupContext&&<div className="mg-actions" role="group" aria-label={t('Group context actions')}><button type="button" onClick={()=>showCreate(groupContext)}>{t('Create subgroup from selection')}</button><button type="button" onClick={()=>{void moveMembership(selectedNodeIds,groupContext);setGroupContext(undefined)}} disabled={busy||!selectedNodeIds.length}>{t('Add nodes directly')}</button><button type="button" onClick={()=>setGroupContext(undefined)}>{t('Close menu')}</button></div>}{compact&&<button type="button" onClick={()=>{setGroupsOpen(false);focusCanvas()}}>{t('Close groups')}</button>}
       <div className="mg-actions">
-        <label className="mg-inline">Group <select aria-label="Group" value={targetGroup?.id??''} onChange={e=>setGroupTarget(e.target.value)}>
-          <option value="">Root / ungrouped</option>{ir.subgraphs.map(g=><option key={g.id} value={g.id}>{groupPath(ir,g.id)}</option>)}
+        <label className="mg-inline">{t('Group')} <select aria-label={t('Group')} value={targetGroup?.id??''} onChange={e=>setGroupTarget(e.target.value)}>
+          <option value="">{t('Root / ungrouped')}</option>{ir.subgraphs.map(g=><option key={g.id} value={g.id}>{groupPath(ir,g.id)}</option>)}
         </select></label>
-        <button type="button" disabled={busy||!selectedNodeIds.length} onClick={()=>void moveMembership(selectedNodeIds,targetGroup?.id)}>{targetGroup?'Add selected nodes to group':'Move selected to root'}</button>
-        <button type="button" disabled={!targetGroup} onClick={()=>{if(!targetGroup)return;setGroupMode(true);setSelected(null);setGroupIds(descendantNodeIds(ir,targetGroup.id))}}>Select members</button>
-        <button type="button" disabled={busy||!targetGroup} onClick={()=>{if(targetGroup)void onChange(dissolveSubgraph(ir,targetGroup.id))}}>Dissolve group</button>
+        <button type="button" disabled={busy||!selectedNodeIds.length} onClick={()=>void moveMembership(selectedNodeIds,targetGroup?.id)}>{t(targetGroup?'Add selected nodes to group':'Move selected to root')}</button>
+        <button type="button" disabled={!targetGroup} onClick={()=>{if(!targetGroup)return;setGroupMode(true);setSelected(null);setGroupIds(descendantNodeIds(ir,targetGroup.id))}}>{t('Select members')}</button>
+        <button type="button" disabled={busy||!targetGroup} onClick={()=>{if(targetGroup)void onChange(dissolveSubgraph(ir,targetGroup.id))}}>{t('Dissolve group')}</button>
       </div>
-      <GroupTree ir={ir} active={groupTarget} collapsed={collapsed} onGroup={id=>setGroupTarget(id)} onNode={id=>{setGroupMode(false);setGroupIds([]);setSelected({kind:'node',id});if(!hidden.nodes.has(id))void instance?.fitView({nodes:[{id}],padding:.35,maxZoom:1.4,duration:200})}} onToggle={toggleCollapsed}/>
-      {targetGroup&&<div className="mg-actions"><button type="button" onClick={()=>showCreate(targetGroup.id)}>Create child group</button><button type="button" onClick={()=>toggleCollapsed(targetGroup.id)}>{collapsed.has(targetGroup.id)?'Expand group':'Collapse group'}</button></div>}
+      <GroupTree ir={ir} active={groupTarget} collapsed={collapsed} locale={locale} onGroup={id=>setGroupTarget(id)} onNode={id=>{setGroupMode(false);setGroupIds([]);setSelected({kind:'node',id});if(!hidden.nodes.has(id))void instance?.fitView({nodes:[{id}],padding:.35,maxZoom:1.4,duration:200})}} onToggle={toggleCollapsed}/>
+      {targetGroup&&<div className="mg-actions"><button type="button" onClick={()=>showCreate(targetGroup.id)}>{t('Create child group')}</button><button type="button" onClick={()=>toggleCollapsed(targetGroup.id)}>{t(collapsed.has(targetGroup.id)?'Expand group':'Collapse group')}</button></div>}
       {targetGroup&&<form className="mg-actions" key={targetGroup.id+targetGroup.label} onSubmit={e=>{e.preventDefault();const label=String(new FormData(e.currentTarget).get('groupLabel')).trim();if(!safeLabel(label)){setIssue('Use a plain-text group label.');return}void mutate(d=>{d.subgraphs.find(g=>g.id===targetGroup.id)!.label=label})}}>
-        <label className="mg-inline">Label <input name="groupLabel" defaultValue={targetGroup.label} maxLength={160} required/></label><button disabled={busy}>Rename</button>
+        <label className="mg-inline">{t('Label')} <input name="groupLabel" defaultValue={targetGroup.label} maxLength={160} required/></label><button disabled={busy}>{t('Rename')}</button>
       </form>}
       {targetGroup&&<div className="mg-actions">
-        <label className="mg-inline">Parent <select aria-label="Group parent" disabled={busy} value={targetGroup.parent??''} onChange={e=>{
+        <label className="mg-inline">{t('Parent')} <select aria-label={t('Parent')} disabled={busy} value={targetGroup.parent??''} onChange={e=>{
           const next=reparentSubgraph(ir,targetGroup.id,e.target.value||undefined)
           if(next)void onChange(next);else setIssue('Cannot move a group inside itself or a descendant.')
-        }}><option value="">Root</option>{ir.subgraphs.filter(g=>g.id!==targetGroup.id&&reparentSubgraph(ir,targetGroup.id,g.id)).map(g=><option key={g.id} value={g.id}>{groupPath(ir,g.id)}</option>)}</select></label>
-        <label className="mg-inline">Group direction <select disabled={busy} value={targetGroup.direction??''} onChange={e=>{const direction=e.target.value as Direction|'';void mutate(d=>{const g=d.subgraphs.find(g=>g.id===targetGroup.id)!;if(direction)g.direction=direction;else delete g.direction})}}><option value="">Inherit</option>{['TD','TB','LR','RL','BT'].map(d=><option key={d}>{d}</option>)}</select></label>
-        <button type="button" disabled={!instance} onClick={()=>void instance?.fitView({nodes:descendantNodeIds(ir,targetGroup.id).map(id=>({id})),padding:0.4,duration:200})}>Fit group</button>
-        {([['←',-18,0],['↑',0,-18],['↓',0,18],['→',18,0]] as const).map(([label,dx,dy])=><button key={label} type="button" disabled={busy} aria-label={'Move group '+label} onClick={()=>nudgeFrame(targetGroup.id,dx,dy)}>{label}</button>)}
+        }}><option value="">{t('Root')}</option>{ir.subgraphs.filter(g=>g.id!==targetGroup.id&&reparentSubgraph(ir,targetGroup.id,g.id)).map(g=><option key={g.id} value={g.id}>{groupPath(ir,g.id)}</option>)}</select></label>
+        <label className="mg-inline">{t('Group direction')} <select disabled={busy} value={targetGroup.direction??''} onChange={e=>{const direction=e.target.value as Direction|'';void mutate(d=>{const g=d.subgraphs.find(g=>g.id===targetGroup.id)!;if(direction)g.direction=direction;else delete g.direction})}}><option value="">{t('Inherit')}</option>{['TD','TB','LR','RL','BT'].map(d=><option key={d}>{d}</option>)}</select></label>
+        <button type="button" disabled={!instance} onClick={()=>void instance?.fitView({nodes:descendantNodeIds(ir,targetGroup.id).map(id=>({id})),padding:0.4,duration:200})}>{t('Fit group')}</button>
+        {([['←',-18,0],['↑',0,-18],['↓',0,18],['→',18,0]] as const).map(([label,dx,dy])=><button key={label} type="button" disabled={busy} aria-label={t('Move group')+' '+label} onClick={()=>nudgeFrame(targetGroup.id,dx,dy)}>{label}</button>)}
       </div>}
       <form className="mg-actions mg-group-create" onSubmit={async e=>{e.preventDefault();const result=createSubgraph(ir,selectedNodeIds,newGroupLabel.trim(),createParent||undefined);if(!result){setIssue('Select nodes and enter a valid group label.');return}if(await onChange(result.ir)){setNewGroupLabel('');setCreateParent('');setGroupTarget(result.id);setIssue('')}}}>
-        <label className="mg-inline">Create inside <select aria-label="Create group inside" value={createParent} onChange={e=>setCreateParent(e.target.value)}><option value="">Root (new standalone group)</option>{ir.subgraphs.map(g=><option key={g.id} value={g.id}>{groupPath(ir,g.id)}</option>)}</select></label><label className="mg-inline">New group <input ref={groupNameInput} value={newGroupLabel} onChange={e=>setNewGroupLabel(e.target.value)} placeholder="Group name" maxLength={160} required/></label>
-        <button disabled={busy||!selectedNodeIds.length}>{createParent?'Create subgroup':'Create group with selected nodes'}</button>
+        <label className="mg-inline">{t('Create inside')} <select aria-label={t('Create group inside')} value={createParent} onChange={e=>setCreateParent(e.target.value)}><option value="">{t('Root (new standalone group)')}</option>{ir.subgraphs.map(g=><option key={g.id} value={g.id}>{groupPath(ir,g.id)}</option>)}</select></label><label className="mg-inline">{t('New group')} <input ref={groupNameInput} value={newGroupLabel} onChange={e=>setNewGroupLabel(e.target.value)} placeholder={t('Group name')} maxLength={160} required/></label>
+        <button disabled={busy||!selectedNodeIds.length}>{t(createParent?'Create subgroup':'Create group with selected nodes')}</button>
       </form>
       <small className="mg-muted">Add selected nodes to group adds direct members without creating a group. Create inside is independent of the selected group and defaults to Root. Dissolve moves direct children and nodes to the parent. Empty groups are rejected; dissolve before moving the final member. Drag a group header or use the arrow buttons to move all descendants. Auto layout clusters group members.</small>
     </div>}
-    {classesOpen&&<div className="mg-group-bar" aria-label="Class manager">{compact&&<button onClick={()=>{setClassesOpen(false);focusCanvas()}}>Close classes</button>}
+    {classesOpen&&<div className="mg-group-bar" aria-label={t('Class manager')}>{compact&&<button type="button" onClick={()=>{setClassesOpen(false);focusCanvas()}}>{t('Close classes')}</button>}
       <form className="mg-actions" onSubmit={async e=>{
         e.preventDefault();const form=e.currentTarget,f=new FormData(form),name=String(f.get('name')).trim(),fill=String(f.get('fill')).trim(),stroke=String(f.get('stroke')).trim()
         if(!safeId(name)||(!fill&&!stroke)||(fill&&!safeColor(fill))||(stroke&&!safeColor(stroke))||ir.classes?.some(c=>c.name===name)){setIssue('Use a unique class ID and at least one #RRGGBB color.');return}
         if(await mutate(d=>{d.classes=[...(d.classes??[]),{name,...(fill?{fill}:{}),...(stroke?{stroke}:{})}]}))form.reset()
       }}>
-        <label className="mg-inline">Class ID <input name="name" required maxLength={80}/></label>
-        <label className="mg-inline">Fill <input name="fill" placeholder="#RRGGBB"/></label>
-        <label className="mg-inline">Stroke <input name="stroke" placeholder="#RRGGBB"/></label>
-        <button disabled={busy}>Add class</button>
+        <label className="mg-inline">{t('Class ID')} <input name="name" required maxLength={80}/></label>
+        <label className="mg-inline">{t('Fill')} <input name="fill" placeholder="#RRGGBB"/></label>
+        <label className="mg-inline">{t('Stroke')} <input name="stroke" placeholder="#RRGGBB"/></label>
+        <button disabled={busy}>{t('Add class')}</button>
       </form>
       {(ir.classes??[]).map(c=><form key={JSON.stringify(c)} className="mg-actions" onSubmit={e=>{
         e.preventDefault();const f=new FormData(e.currentTarget),fill=String(f.get('fill')).trim(),stroke=String(f.get('stroke')).trim()
         if((!fill&&!stroke)||(fill&&!safeColor(fill))||(stroke&&!safeColor(stroke))){setIssue('Use at least one #RRGGBB color.');return}
         void mutate(d=>{d.classes=d.classes?.map(item=>item.name===c.name?{name:c.name,...(fill?{fill}:{}),...(stroke?{stroke}:{})}:item)})
       }}>
-        <strong>{c.name}</strong><label className="mg-inline">Fill <input name="fill" defaultValue={c.fill??''} placeholder="#RRGGBB"/></label><label className="mg-inline">Stroke <input name="stroke" defaultValue={c.stroke??''} placeholder="#RRGGBB"/></label>
-        <button disabled={busy}>Update</button><button type="button" disabled={busy||ir.nodes.some(n=>n.className===c.name)} onClick={()=>void mutate(d=>{d.classes=d.classes?.filter(item=>item.name!==c.name)})}>Remove unused</button>
-        <button type="button" disabled={busy||!selectedNodeIds.length} onClick={()=>void mutate(d=>{for(const n of d.nodes)if(selectedNodeIds.includes(n.id)){n.className=c.name;delete n.color;delete n.borderColor}})}>Apply to selected</button>
+        <strong>{c.name}</strong><label className="mg-inline">{t('Fill')} <input name="fill" defaultValue={c.fill??''} placeholder="#RRGGBB"/></label><label className="mg-inline">{t('Stroke')} <input name="stroke" defaultValue={c.stroke??''} placeholder="#RRGGBB"/></label>
+        <button disabled={busy}>{t('Update')}</button><button type="button" disabled={busy||ir.nodes.some(n=>n.className===c.name)} onClick={()=>void mutate(d=>{d.classes=d.classes?.filter(item=>item.name!==c.name)})}>{t('Remove unused')}</button>
+        <button type="button" disabled={busy||!selectedNodeIds.length} onClick={()=>void mutate(d=>{for(const n of d.nodes)if(selectedNodeIds.includes(n.id)){n.className=c.name;delete n.color;delete n.borderColor}})}>{t('Apply to selected')}</button>
       </form>)}
-      <small className="mg-muted">Applying a class replaces direct fill/stroke on selected nodes. Unassign in Properties. Only safe hex colors are supported.</small>
+      <small className="mg-muted">{t('Applying a class replaces direct fill/stroke on selected nodes. Unassign in Properties. Only safe hex colors are supported.')}</small>
     </div>}
     <div className="mg-visual-body" data-inspector-horizontal={compact&&inspectorOpen&&horizontalInspector} style={{'--mg-palette-width':paletteWidth+'px','--mg-inspector-width':inspectorWidth+'px'} as CSSProperties}>
-      {paletteOpen&&<><Palette busy={busy} onAdd={shape=>void add(shape)} onClose={compact?()=>{setPaletteOpen(false);focusCanvas()}:undefined}/><PanelResize panel="palette" width={paletteWidth} onResize={setPaletteWidth}/></>}
-      <div className="mg-canvas" data-diagram-look={appearance?.look} style={appearanceVars} ref={canvasRef} tabIndex={0} aria-label="Flowchart canvas" onPointerDownCapture={startHold} onPointerMoveCapture={moveHold} onPointerUpCapture={cancelHold} onPointerCancelCapture={cancelHold} onDragOver={e=>{
+      {paletteOpen&&<><Palette busy={busy} locale={locale} onAdd={shape=>void add(shape)} onClose={compact?()=>{setPaletteOpen(false);focusCanvas()}:undefined}/><PanelResize panel="palette" width={paletteWidth} locale={locale} onResize={setPaletteWidth}/></>}
+      <div className="mg-canvas" data-diagram-look={appearance?.look} style={appearanceVars} ref={canvasRef} tabIndex={0} aria-label={t('Flowchart canvas')} onPointerDownCapture={startHold} onPointerMoveCapture={moveHold} onPointerUpCapture={cancelHold} onPointerCancelCapture={cancelHold} onDragOver={e=>{
         if(!busy&&e.dataTransfer.types.includes(SHAPE_MIME)){e.preventDefault();e.dataTransfer.dropEffect='copy'}
       }} onDrop={e=>{
         const shape=e.dataTransfer.getData(SHAPE_MIME)
@@ -551,41 +556,41 @@ export function Canvas({ ir, onChange, busy, memory, layoutHistory, source, comp
           </ViewportPortal>
           <Background gap={18} color={appearance?.primaryBorderColor} /><Controls showInteractive={false}/>{minimap&&<MiniMap pannable zoomable nodeColor={n=>typeof n.data.color==='string'?n.data.color:appearance?.primaryBorderColor??"#7186ae"}/>}
         </ReactFlow>
-        <div className="mg-quick-add"><button type="button" aria-label="Quick add node" title="Add process (N)" disabled={busy} onClick={()=>{if(!consumeHold())void quickAction('standalone')}}>＋</button><button type="button" aria-label="Add named node" title="Choose label and shape" disabled={busy} onClick={()=>{setNamedAdd('standalone');setQuick(undefined);if(compact){setPaletteOpen(false);setInspectorOpen(false)}}}>＋…</button><button type="button" aria-label="Quick auto layout" title="Auto layout" disabled={busy} onClick={autoLayout}>Layout</button></div>
-        {namedAdd&&<form className="mg-named-add" aria-label="Create named node" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void quickAction(namedAdd,String(f.get('shape')) as IRNode['shape'],String(f.get('label')??'').trim())}}>
-          <label>New node label<input name="label" autoFocus required maxLength={160}/></label><label>New node shape<select name="shape" defaultValue="rect">{EDITABLE_SHAPES.map(s=><option key={s} value={s}>{SHAPE_NAMES[s]}</option>)}</select></label><div className="mg-actions"><button disabled={busy}>Create node</button><button type="button" onClick={()=>{setNamedAdd(undefined);focusCanvas()}}>Cancel</button></div>
+        <div className="mg-quick-add"><button type="button" data-quick-add="1" aria-label={t('Quick add node')} title={t('Add process')+' (N)'} disabled={busy} onClick={()=>{if(!consumeHold())void quickAction('standalone')}}>＋</button><button type="button" aria-label={t('Add named node')} title={t('Add named node')} disabled={busy} onClick={()=>{setNamedAdd('standalone');setQuick(undefined);if(compact){setPaletteOpen(false);setInspectorOpen(false)}}}>＋…</button><button type="button" aria-label={t('Quick auto layout')} title={t('Auto layout')} disabled={busy} onClick={autoLayout}>{t('Auto layout')}</button></div>
+        {namedAdd&&<form className="mg-named-add" aria-label={t('Create named node')} onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void quickAction(namedAdd,String(f.get('shape')) as IRNode['shape'],String(f.get('label')??'').trim())}}>
+          <label>{t('New node label')}<input name="label" autoFocus required maxLength={160}/></label><label>{t('New node shape')}<select name="shape" defaultValue="rect">{EDITABLE_SHAPES.map(s=><option key={s} value={s}>{shapeDisplayName(locale,s)}</option>)}</select></label><div className="mg-actions"><button disabled={busy}>{t('Create node')}</button><button type="button" onClick={()=>{setNamedAdd(undefined);focusCanvas()}}>{t('Cancel')}</button></div>
         </form>}
-        {compact&&groupMode&&!selectionOpen&&<div className="mg-quick-selection" role="group" aria-label="Quick group actions"><small>{groupIds.length?groupIds.length+' selected':'Tap nodes'}</small><button type="button" disabled={busy||!groupIds.length} onClick={()=>setQuickGroup(v=>!v)}>Group</button><button type="button" disabled={busy||!groupIds.length} onClick={()=>void pasteGroup(copyFragment(ir,groupIds))}>Duplicate</button><button type="button" disabled={busy||!groupIds.length} onClick={()=>void deleteGroup()}>Delete</button><button type="button" onClick={()=>{setSelectionOpen(true);setQuickGroup(false)}}>More</button><button type="button" onClick={()=>{switchGroup();setQuickGroup(false)}}>Done</button>{quickGroup&&<form className="mg-quick-panel" onSubmit={async e=>{e.preventDefault();const label=String(new FormData(e.currentTarget).get('label')??'').trim(),result=createSubgraph(ir,groupIds,label);if(!result){setIssue('Choose a valid group name.');return}if(await onChange(result.ir))setQuickGroup(false)}}><label>New group name<input name="label" required maxLength={160} autoFocus/></label><button disabled={busy}>Create group</button></form>}</div>}
-        {connecting&&<div className="mg-quick-connect" role="status">Tap a target node <button type="button" onClick={()=>{setConnecting(undefined);focusCanvas()}}>Cancel connection</button></div>}
-        {!namedAdd&&!connecting&&(node||edge)&&!groupMode&&<div className="mg-quick-selection" role="group" aria-label="Quick selection actions">
-          <button type="button" disabled={busy} onClick={()=>setQuick(v=>v==='label'?undefined:'label')}>Edit</button>
-          {node?<><button type="button" disabled={busy} onClick={()=>void quickAction('next')}>+ Next</button><button type="button" disabled={busy} onClick={()=>{setConnecting(node.id);setQuick(undefined);if(compact)setInspectorOpen(false)}}>Connect node</button></>:<><button type="button" disabled={busy||edge?.head!=='arrow'} onClick={()=>void quickAction('insert')}>Insert</button><button type="button" disabled={busy} onClick={()=>setQuick(v=>v==='style'?undefined:'style')}>Style</button></>}
-          <button type="button" aria-expanded={quick==='more'} onClick={()=>setQuick(v=>v==='more'?undefined:'more')}>More actions</button>
-          <button type="button" disabled={busy} onClick={()=>void remove()}>Delete selected</button>
+        {compact&&groupMode&&!selectionOpen&&<div className="mg-quick-selection" role="group" aria-label={t('Quick group actions')}><small>{groupIds.length?groupIds.length+' '+t('selected'):t('Tap nodes')}</small><button type="button" disabled={busy||!groupIds.length} onClick={()=>setQuickGroup(v=>!v)}>{t('Group')}</button><button type="button" disabled={busy||!groupIds.length} onClick={()=>void pasteGroup(copyFragment(ir,groupIds))}>{t('Duplicate')}</button><button type="button" disabled={busy||!groupIds.length} onClick={()=>void deleteGroup()}>{t('Delete')}</button><button type="button" onClick={()=>{setSelectionOpen(true);setQuickGroup(false)}}>{t('More')}</button><button type="button" onClick={()=>{switchGroup();setQuickGroup(false)}}>{t('Close')}</button>{quickGroup&&<form className="mg-quick-panel" onSubmit={async e=>{e.preventDefault();const label=String(new FormData(e.currentTarget).get('label')??'').trim(),result=createSubgraph(ir,groupIds,label);if(!result){setIssue('Choose a valid group name.');return}if(await onChange(result.ir))setQuickGroup(false)}}><label>{t('New group name')}<input name="label" required maxLength={160} autoFocus/></label><button disabled={busy}>{t('Create group')}</button></form>}</div>}
+        {connecting&&<div className="mg-quick-connect" role="status">{t('Tap a target node')} <button type="button" onClick={()=>{setConnecting(undefined);focusCanvas()}}>{t('Cancel connection')}</button></div>}
+        {!namedAdd&&!connecting&&(node||edge)&&!groupMode&&<div className="mg-quick-selection" role="group" aria-label={t('Quick selection actions')}>
+          <button type="button" disabled={busy} onClick={()=>setQuick(v=>v==='label'?undefined:'label')}>{t('Edit')}</button>
+          {node?<><button type="button" disabled={busy} onClick={()=>void quickAction('next')}>{t('+ Next')}</button><button type="button" disabled={busy} onClick={()=>{setConnecting(node.id);setQuick(undefined);if(compact)setInspectorOpen(false)}}>{t('Connect node')}</button></>:<><button type="button" disabled={busy||edge?.head!=='arrow'} onClick={()=>void quickAction('insert')}>{t('Insert')}</button><button type="button" disabled={busy} onClick={()=>setQuick(v=>v==='style'?undefined:'style')}>{t('Style')}</button></>}
+          <button type="button" aria-expanded={quick==='more'} onClick={()=>setQuick(v=>v==='more'?undefined:'more')}>{t('More actions')}</button>
+          <button type="button" disabled={busy} onClick={()=>void remove()}>{t('Delete selected')}</button>
           {quick==='label'&&<form className="mg-quick-panel" key={selected?.id} onSubmit={async e=>{e.preventDefault();const label=String(new FormData(e.currentTarget).get('label')??'').trim();if((node||label)&&!safeLabel(label)){setIssue('Use a plain-text label.');return}if(await mutate(d=>{if(node)d.nodes.find(n=>n.id===node.id)!.label=label;else d.edges.find(x=>x.id===edge!.id)!.label=label||undefined})){setQuick(undefined);focusCanvas()}}}>
-            <label>Quick label<input autoFocus name="label" defaultValue={node?.label??edge?.label??''} required={!!node} maxLength={160} onFocus={e=>e.currentTarget.select()}/></label><button disabled={busy}>Apply label</button><button type="button" onClick={()=>{setQuick(undefined);focusCanvas()}}>Cancel</button></form>}
+            <label>{t('Quick label')}<input autoFocus name="label" defaultValue={node?.label??edge?.label??''} required={!!node} maxLength={160} onFocus={e=>e.currentTarget.select()}/></label><button disabled={busy}>{t('Apply label')}</button><button type="button" onClick={()=>{setQuick(undefined);focusCanvas()}}>{t('Cancel')}</button></form>}
           {quick==='more'&&<div className="mg-quick-panel">
-            {node?<><button type="button" disabled={busy} onClick={()=>{setNamedAdd('next');setQuick(undefined)}}>Add named next</button><button type="button" disabled={busy} onClick={()=>{setNamedAdd('previous');setQuick(undefined)}}>Add named previous</button><button type="button" disabled={busy} onClick={()=>void quickAction('previous')}>Add previous</button><button type="button" disabled={busy} onClick={()=>void quickAction('next')}>Add branch</button><button type="button" disabled={busy} onClick={()=>void quickAction('duplicate-connected')}>Duplicate connected</button><button type="button" disabled={busy} onClick={()=>{setQuick(undefined);void add(node.shape,undefined,node)}}>Duplicate node</button><button type="button" onClick={()=>setQuick('shape')}>Change shape</button><button type="button" onClick={()=>setQuick('connections')}>Connections ({ir.edges.filter(e=>e.source===node.id||e.target===node.id).length})</button></>:<><button type="button" disabled={busy} onClick={()=>void endpoints(edge!.target,edge!.source)}>Reverse</button><button type="button" disabled={busy||edge?.head!=='arrow'} onClick={()=>{setNamedAdd('insert');setQuick(undefined)}}>Insert named node</button><button type="button" onClick={()=>setQuick('endpoints')}>Reconnect</button></>}
-            <button type="button" onClick={()=>{setQuick(undefined);setInspectorOpen(true);if(compact)setPaletteOpen(false)}}>Properties</button></div>}
-          {quick==='connections'&&node&&<div className="mg-quick-panel mg-connection-list" aria-label="Node connections">{ir.edges.filter(e=>e.source===node.id||e.target===node.id).map(e=><button type="button" key={e.id} onClick={()=>{setSelected({kind:'edge',id:e.id});setQuick(undefined);if(compact)setInspectorOpen(false)}}>{e.source} → {e.target}{e.label?' · '+e.label:''}</button>)}{!ir.edges.some(e=>e.source===node.id||e.target===node.id)&&<small>No connections yet.</small>}</div>}
-          {quick==='style'&&edge&&<div className="mg-quick-panel">{(['solid','dotted','thick'] as EdgeStyle[]).map(style=><button type="button" key={style} disabled={busy} onClick={async()=>{if(await mutate(d=>setEdgeKind(d.edges.find(x=>x.id===edge.id)!,style,edge.head==='none'?'none':'arrow')))setQuick(undefined)}}>{style}</button>)}</div>}
-          {quick==='shape'&&node&&<div className="mg-quick-panel">{EDITABLE_SHAPES.map(shape=><button type="button" key={shape} disabled={busy} onClick={async()=>{if(await mutate(d=>{d.nodes.find(n=>n.id===node.id)!.shape=shape}))setQuick(undefined)}}>{SHAPE_NAMES[shape]}</button>)}</div>}
-          {quick==='endpoints'&&edge&&<form className="mg-quick-panel" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void endpoints(String(f.get('from')),String(f.get('to')))}}>{(['from','to'] as const).map(k=><label key={k}>{k}<select name={k} defaultValue={k==='from'?edge.source:edge.target}>{ir.nodes.map(n=><option key={n.id} value={n.id}>{n.label} · {n.id}</option>)}</select></label>)}<button disabled={busy}>Apply endpoints</button></form>}
+            {node?<><button type="button" disabled={busy} onClick={()=>{setNamedAdd('next');setQuick(undefined)}}>{t('Add named next')}</button><button type="button" disabled={busy} onClick={()=>{setNamedAdd('previous');setQuick(undefined)}}>{t('Add named previous')}</button><button type="button" disabled={busy} onClick={()=>void quickAction('previous')}>{t('Add previous')}</button><button type="button" disabled={busy} onClick={()=>void quickAction('next')}>{t('Add branch')}</button><button type="button" disabled={busy} onClick={()=>void quickAction('duplicate-connected')}>{t('Duplicate connected')}</button><button type="button" disabled={busy} onClick={()=>{setQuick(undefined);void add(node.shape,undefined,node)}}>{t('Duplicate node')}</button><button type="button" onClick={()=>setQuick('shape')}>{t('Change shape')}</button><button type="button" onClick={()=>setQuick('connections')}>{t('Connections')} ({ir.edges.filter(e=>e.source===node.id||e.target===node.id).length})</button></>:<><button type="button" disabled={busy} onClick={()=>void endpoints(edge!.target,edge!.source)}>{t('Reverse')}</button><button type="button" disabled={busy||edge?.head!=='arrow'} onClick={()=>{setNamedAdd('insert');setQuick(undefined)}}>{t('Insert named node')}</button><button type="button" onClick={()=>setQuick('endpoints')}>{t('Reconnect')}</button></>}
+            <button type="button" onClick={()=>{setQuick(undefined);setInspectorOpen(true);if(compact)setPaletteOpen(false)}}>{t('Properties')}</button></div>}
+          {quick==='connections'&&node&&<div className="mg-quick-panel mg-connection-list" aria-label={t('Node connections')}>{ir.edges.filter(e=>e.source===node.id||e.target===node.id).map(e=><button type="button" key={e.id} onClick={()=>{setSelected({kind:'edge',id:e.id});setQuick(undefined);if(compact)setInspectorOpen(false)}}>{e.source} → {e.target}{e.label?' · '+e.label:''}</button>)}{!ir.edges.some(e=>e.source===node.id||e.target===node.id)&&<small>{t('No connections yet.')}</small>}</div>}
+          {quick==='style'&&edge&&<div className="mg-quick-panel">{(['solid','dotted','thick'] as EdgeStyle[]).map(style=><button type="button" key={style} disabled={busy} onClick={async()=>{if(await mutate(d=>setEdgeKind(d.edges.find(x=>x.id===edge.id)!,style,edge.head==='none'?'none':'arrow')))setQuick(undefined)}}>{t(style==='solid'?'Solid':style==='dotted'?'Dotted':'Thick')}</button>)}</div>}
+          {quick==='shape'&&node&&<div className="mg-quick-panel">{EDITABLE_SHAPES.map(shape=><button type="button" key={shape} disabled={busy} onClick={async()=>{if(await mutate(d=>{d.nodes.find(n=>n.id===node.id)!.shape=shape}))setQuick(undefined)}}>{shapeDisplayName(locale,shape)}</button>)}</div>}
+          {quick==='endpoints'&&edge&&<form className="mg-quick-panel" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void endpoints(String(f.get('from')),String(f.get('to')))}}>{(['from','to'] as const).map(k=><label key={k}>{k}<select name={k} defaultValue={k==='from'?edge.source:edge.target}>{ir.nodes.map(n=><option key={n.id} value={n.id}>{n.label} · {n.id}</option>)}</select></label>)}<button disabled={busy}>{t('Apply endpoints')}</button></form>}
         </div>}
-        {menu&&<div ref={menuRef} className="mg-context" style={{left:menu.x,top:menu.y}} role="group" aria-label="Selection actions">
-          {menuNode&&<><button type="button" disabled={busy} onClick={()=>{const id=menuNode.id;closeMenu();selectNode(id,true)}}>Edit label</button><button type="button" disabled={busy} onClick={()=>{closeMenu();void add(menuNode.shape,undefined,menuNode)}}>Duplicate</button></>}
-          <button type="button" disabled={busy} onClick={()=>{const target=menu;closeMenu();void remove(target)}}>Delete {menu.kind}</button>
-          <button type="button" onClick={closeMenu}>Close</button>
+        {menu&&<div ref={menuRef} className="mg-context" style={{left:menu.x,top:menu.y}} role="group" aria-label={t('Selection actions')}>
+          {menuNode&&<><button type="button" disabled={busy} onClick={()=>{const id=menuNode.id;closeMenu();selectNode(id,true)}}>{t('Edit label')}</button><button type="button" disabled={busy} onClick={()=>{closeMenu();void add(menuNode.shape,undefined,menuNode)}}>{t('Duplicate')}</button></>}
+          <button type="button" disabled={busy} onClick={()=>{const target=menu;closeMenu();void remove(target)}}>{t(menu.kind==='node'?'Delete node':'Delete edge')}</button>
+          <button type="button" onClick={closeMenu}>{t('Close')}</button>
         </div>}
       </div>
-      {inspectorOpen&&<><PanelResize panel="inspector" width={inspectorWidth} onResize={setInspectorWidth}/><aside className="mg-inspector" aria-label="Inspector">
+      {inspectorOpen&&<><PanelResize panel="inspector" width={inspectorWidth} locale={locale} onResize={setInspectorWidth}/><aside className="mg-inspector" aria-label={t('Inspector')}>
         <div className="mg-inspector-heading">
-          <div className="mg-inspector-identity"><strong>{node?'Node properties':edge?'Connection properties':'Properties'}</strong>{node?<small title={node.id+(node.subgraph?' · '+groupPath(ir,node.subgraph):'')}>ID: {node.id}</small>:edge?<small title={edge.source+' → '+edge.target}>{edge.source} → {edge.target}</small>:<small>No selection</small>}</div>
-          {compact&&<button type="button" className="mg-inspector-orientation" aria-label={horizontalInspector?'Side inspector':'Horizontal inspector'} title={horizontalInspector?'Side inspector':'Horizontal inspector'} aria-pressed={horizontalInspector} onClick={()=>setHorizontalInspector(v=>!v)}>{horizontalInspector?'▥':'▤'}</button>}
-          <button type="button" className="mg-inspector-close" aria-label="Close inspector" title="Close inspector" onClick={()=>{setInspectorOpen(false);focusCanvas()}}>×</button>
+          <div className="mg-inspector-identity"><strong>{t(node?'Node properties':edge?'Connection properties':'Properties')}</strong>{node?<small title={node.id+(node.subgraph?' · '+groupPath(ir,node.subgraph):'')}>ID: {node.id}</small>:edge?<small title={edge.source+' → '+edge.target}>{edge.source} → {edge.target}</small>:<small>{t('No selection')}</small>}</div>
+          {compact&&<button type="button" className="mg-inspector-orientation" aria-label={t(horizontalInspector?'Side inspector':'Horizontal inspector')} title={t(horizontalInspector?'Side inspector':'Horizontal inspector')} aria-pressed={horizontalInspector} onClick={()=>setHorizontalInspector(v=>!v)}>{horizontalInspector?'▥':'▤'}</button>}
+          <button type="button" className="mg-inspector-close" aria-label={t('Close inspector')} title={t('Close inspector')} onClick={()=>{setInspectorOpen(false);focusCanvas()}}>×</button>
         </div>
-        {ir.subgraphs.length>0&&<details className="mg-inspector-hierarchy"><summary>Group hierarchy</summary><GroupTree ir={ir} active={groupTarget} collapsed={collapsed} onGroup={selectFrame} onNode={id=>{setSelected({kind:'node',id});if(!hidden.nodes.has(id))locate(id)}} onToggle={toggleCollapsed}/></details>}
-        {node&&ir.subgraphs.length>0&&<label className="mg-inspector-field">Member of<select aria-label="Node group" disabled={busy} value={node.subgraph??''} onChange={e=>void moveMembership([node.id],e.target.value||undefined)}><option value="">Root / ungrouped</option>{ir.subgraphs.map(g=><option key={g.id} value={g.id}>{groupPath(ir,g.id)}</option>)}</select></label>}
+        {ir.subgraphs.length>0&&<details className="mg-inspector-hierarchy"><summary>{t('Group hierarchy')}</summary><GroupTree ir={ir} active={groupTarget} collapsed={collapsed} locale={locale} onGroup={selectFrame} onNode={id=>{setSelected({kind:'node',id});if(!hidden.nodes.has(id))locate(id)}} onToggle={toggleCollapsed}/></details>}
+        {node&&ir.subgraphs.length>0&&<label className="mg-inspector-field">{t('Member of')}<select aria-label={t('Node group')} disabled={busy} value={node.subgraph??''} onChange={e=>void moveMembership([node.id],e.target.value||undefined)}><option value="">{t('Root / ungrouped')}</option>{ir.subgraphs.map(g=><option key={g.id} value={g.id}>{groupPath(ir,g.id)}</option>)}</select></label>}
         {node?.subgraph&&<small className="mg-inspector-group" title={groupPath(ir,node.subgraph)}>{groupPath(ir,node.subgraph)}</small>}
         {node ? <form className="mg-inspector-form" key={JSON.stringify(node)} onSubmit={e => {
           e.preventDefault()
@@ -596,30 +601,30 @@ export function Canvas({ ir, onChange, busy, memory, layoutHistory, source, comp
           if (!safeLabel(label)|| (color&&!safeColor(color)) || (borderColor&&!safeColor(borderColor))) {setIssue('Use plain-text labels and #RRGGBB colors (or leave empty).'); return}
           mutate(d => {const n=d.nodes.find(n=>n.id===node.id)!;n.label=label;n.shape=shape;n.className=className||undefined;n.color=className?undefined:color||undefined;n.borderColor=className?undefined:borderColor||undefined})
         }}>
-          <label className="mg-inspector-field mg-inspector-label">Label<input ref={labelInput} name="label" defaultValue={node.label} required maxLength={160}/></label>
-          <label className="mg-inspector-field mg-inspector-shape">Shape<select name="shape" defaultValue={node.shape}>{EDITABLE_SHAPES.map(s=><option key={s} value={s}>{SHAPE_NAMES[s]}</option>)}</select></label>
-          <label className="mg-inspector-field mg-inspector-class">Class<select name="className" defaultValue={node.className??''}><option value="">None</option>{(ir.classes??[]).map(c=><option key={c.name} value={c.name}>{c.name}</option>)}</select></label>
+          <label className="mg-inspector-field mg-inspector-label">{t('Label')}<input ref={labelInput} name="label" defaultValue={node.label} required maxLength={160}/></label>
+          <label className="mg-inspector-field mg-inspector-shape">{t('Shape')}<select name="shape" defaultValue={node.shape}>{EDITABLE_SHAPES.map(s=><option key={s} value={s}>{shapeDisplayName(locale,s)}</option>)}</select></label>
+          <label className="mg-inspector-field mg-inspector-class">{t('Class')}<select name="className" defaultValue={node.className??''}><option value="">{t('None')}</option>{(ir.classes??[]).map(c=><option key={c.name} value={c.name}>{c.name}</option>)}</select></label>
           <div className="mg-inspector-colors">
-            <label>Fill<input name="fill" placeholder="#RRGGBB" defaultValue={node.color??''}/></label>
-            <label>Border<input name="stroke" placeholder="#RRGGBB" defaultValue={node.borderColor??''}/></label>
+            <label>{t('Fill')}<input name="fill" placeholder="#RRGGBB" defaultValue={node.color??''}/></label>
+            <label>{t('Border')}<input name="stroke" placeholder="#RRGGBB" defaultValue={node.borderColor??''}/></label>
           </div>
-          <div className="mg-actions mg-inspector-actions"><button className="mg-inspector-apply" disabled={busy} type="submit">Apply</button><button disabled={busy} type="button" onClick={()=>void add(node.shape,undefined,node)}>Duplicate</button><button className="mg-inspector-delete" disabled={busy} type="button" onClick={()=>void remove()}>Delete</button></div>
+          <div className="mg-actions mg-inspector-actions"><button className="mg-inspector-apply" disabled={busy} type="submit">{t('Apply')}</button><button disabled={busy} type="button" onClick={()=>void add(node.shape,undefined,node)}>{t('Duplicate')}</button><button className="mg-inspector-delete" disabled={busy} type="button" onClick={()=>void remove()}>{t('Delete')}</button></div>
         </form> : edge ? <form className="mg-inspector-form" key={JSON.stringify(edge)} onSubmit={e=>{
           e.preventDefault();const f=new FormData(e.currentTarget);const label=String(f.get('label')).trim()
           if(label&&!safeLabel(label)){setIssue('Use a plain-text edge label.');return}
           mutate(d=>{const item=d.edges.find(x=>x.id===edge.id)!;item.label=label||undefined;setEdgeKind(item,String(f.get('style')) as EdgeStyle,String(f.get('head')) as 'arrow'|'none')})
         }}>
-          <label className="mg-inspector-field">Label<input name="label" defaultValue={edge.label??''} maxLength={160}/></label>
-          <div className="mg-inspector-colors"><label>Line<select name="style" defaultValue={edge.style}><option value="solid">Solid</option><option value="dotted">Dotted</option><option value="thick">Thick</option></select></label>
-          <label>Head<select name="head" defaultValue={edge.head}><option value="arrow">Arrow</option><option value="none">None</option></select></label></div>
-          <div className="mg-actions mg-inspector-actions"><button className="mg-inspector-apply" disabled={busy} type="submit">Apply</button><button className="mg-inspector-delete" disabled={busy} type="button" onClick={()=>void remove()}>Delete</button></div>
-        </form> : <small>Select a node or connection. Drag a handle to connect nodes.</small>}
-        {compact&&node&&<div className="mg-touch-connect"><label>Connect to<select aria-label="Connect to node" value={connectTarget} onChange={e=>setConnectTarget(e.target.value)}><option value="">Choose node</option>{ir.nodes.filter(n=>n.id!==node.id&&!ir.edges.some(e=>e.source===node.id&&e.target===n.id)).map(n=><option key={n.id} value={n.id}>{n.id} · {n.label}</option>)}</select></label><button type="button" disabled={busy||!connectTarget} onClick={async()=>{if(!ir.nodes.some(n=>n.id===connectTarget)||connectTarget===node.id)return;if(await mutate(d=>{d.edges.push({id:'new-edge',source:node.id,target:connectTarget,style:'solid',head:'arrow',length:2})}))setConnectTarget('')}}>Connect</button></div>}
+          <label className="mg-inspector-field">{t('Label')}<input name="label" defaultValue={edge.label??''} maxLength={160}/></label>
+          <div className="mg-inspector-colors"><label>{t('Line')}<select name="style" defaultValue={edge.style}><option value="solid">{t('Solid')}</option><option value="dotted">{t('Dotted')}</option><option value="thick">{t('Thick')}</option></select></label>
+          <label>{t('Head')}<select name="head" defaultValue={edge.head}><option value="arrow">{t('Arrow')}</option><option value="none">{t('None')}</option></select></label></div>
+          <div className="mg-actions mg-inspector-actions"><button className="mg-inspector-apply" disabled={busy} type="submit">{t('Apply')}</button><button className="mg-inspector-delete" disabled={busy} type="button" onClick={()=>void remove()}>{t('Delete')}</button></div>
+        </form> : <small>{t('Select a node or connection. Drag a handle to connect nodes.')}</small>}
+        {compact&&node&&<div className="mg-touch-connect"><label>{t('Connect to')}<select aria-label={t('Connect to node')} value={connectTarget} onChange={e=>setConnectTarget(e.target.value)}><option value="">{t('Choose node')}</option>{ir.nodes.filter(n=>n.id!==node.id&&!ir.edges.some(e=>e.source===node.id&&e.target===n.id)).map(n=><option key={n.id} value={n.id}>{n.id} · {n.label}</option>)}</select></label><button type="button" disabled={busy||!connectTarget} onClick={async()=>{if(!ir.nodes.some(n=>n.id===connectTarget)||connectTarget===node.id)return;if(await mutate(d=>{d.edges.push({id:'new-edge',source:node.id,target:connectTarget,style:'solid',head:'arrow',length:2})}))setConnectTarget('')}}>{t('Connect')}</button></div>}
         {issue && <small role="alert">{issue}</small>}
       </aside></>}
     </div>
     {issue&&!inspectorOpen&&<small role="alert">{issue}</small>}
-    {designOpen&&<DesignPanel ir={ir} design={design} positions={Object.fromEntries(nodes.map(n=>[n.id,n.position]))} selected={selected??undefined} onApply={onDesignChange} onClose={()=>{setDesignOpen(false);requestAnimationFrame(()=>canvasRef.current?.focus({preventScroll:true}))}}/>}
-    <small className="mg-muted mg-canvas-hint">{ir.nodes.length} nodes · {ir.edges.length} edges · {ir.subgraphs.length} groups · {persistLayout?'Save stores node positions in the Mermaid file.':'Layout is separate from source; export/import JSON to persist manually.'} Double-click a node to edit. Ctrl/⌘+F find; Ctrl/⌘+D duplicate; Delete remove. Multi-select: Ctrl/⌘+C/V uses local copy.</small>
+    {designOpen&&<DesignPanel ir={ir} design={design} positions={Object.fromEntries(nodes.map(n=>[n.id,n.position]))} selected={selected??undefined} locale={locale} onApply={onDesignChange} onClose={()=>{setDesignOpen(false);requestAnimationFrame(()=>canvasRef.current?.focus({preventScroll:true}))}}/>}
+    <small className="mg-muted mg-canvas-hint">{ir.nodes.length} {t('nodes')} · {ir.edges.length} {t('edges')} · {ir.subgraphs.length} {t('groups')} · {t(persistLayout?'Save stores node positions in the Mermaid file.':'Layout is separate from source; export/import JSON to persist manually.')} {t('Double-click a node to edit. Ctrl/⌘+F find; Ctrl/⌘+D duplicate; Delete remove. Multi-select: Ctrl/⌘+C/V uses local copy.')}</small>
   </div>
 }
