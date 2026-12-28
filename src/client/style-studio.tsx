@@ -21,8 +21,8 @@ export function StyleStudio({source,locale,onClose,onApply}:{source:string;local
   },[next])
   useEffect(()=>()=>{if(result.url)URL.revokeObjectURL(result.url)},[result.url])
   const ready=!!next&&result.source===next&&!!result.url&&!result.error
-  return <section className="mg-style-studio" role="region" aria-label="Style Studio" onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();onClose()}}}>
-    <header><strong>Style Studio</strong><button type="button" aria-label={t('Close Style Studio','Đóng Style Studio')} onClick={onClose}>{t('Close','Đóng')}</button></header>
+  return <section className="mg-style-studio" role="region" aria-label={t('Style Studio','Studio giao diện')} onKeyDown={e=>{if(e.key==='Escape'){e.stopPropagation();onClose()}}}>
+    <header><strong>{t('Style Studio','Studio giao diện')}</strong><button type="button" aria-label={t('Close Style Studio','Đóng Style Studio')} onClick={onClose}>{t('Close','Đóng')}</button></header>
     <div className="mg-style-body">
       <div className="mg-style-fields">
         <label>{t('Mermaid theme','Theme biểu đồ')}<select ref={themeSelect} aria-label={t('Mermaid theme','Theme biểu đồ')} value={style.theme} onChange={e=>setStyle(s=>({...s,theme:e.target.value as DiagramStyle['theme'],colors:undefined}))}>{THEMES.map(x=><option key={x}>{x}</option>)}</select></label>
